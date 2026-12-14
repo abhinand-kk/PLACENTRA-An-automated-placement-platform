@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { 
   LayoutDashboard, 
   GraduationCap, 
@@ -12,32 +12,39 @@ import {
   LogOut, 
   PlusCircle, 
   CheckCircle2, 
-  Sparkles,
-  Search,
-  FileText,
-  ChevronRight,
-  Eye,
-  X,
-  AlertCircle,
-  Clock,
-  ExternalLink,
-  Download,
-  Check,
-  CheckCheck,
-  TrendingUp
+  Sparkles, 
+  Search, 
+  FileText, 
+  ChevronRight, 
+  Eye, 
+  X, 
+  AlertCircle, 
+  Clock, 
+  ExternalLink, 
+  Download, 
+  Check, 
+  CheckCheck, 
+  TrendingUp, 
+  Menu 
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import api from '../../services/api';
 import ChangePasswordCard from '../common/ChangePasswordCard';
 import DatePicker from '../common/DatePicker';
+import DemoModeBanner from '../common/DemoModeBanner';
+import { getOfficerDemoData } from '../../demo/panelDemoData';
 import './OfficerDashboard.css';
 
 export default function OfficerDashboard() {
   const navigate = useNavigate();
   const { user, logout } = useAuth();
+  const [searchParams] = useSearchParams();
+  const isDemoMode = searchParams.get('demo') === 'panel';
+  const [demoToast, setDemoToast] = useState('');
 
   // Navigation & UI States
   const [activeTab, setActiveTab] = useState('dashboard');
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [loading, setLoading] = useState(true);
 
   // Drive Creation Modal State
@@ -110,9 +117,46 @@ export default function OfficerDashboard() {
   const [showJobModal, setShowJobModal] = useState(false);
   const [selectedJobDetail, setSelectedJobDetail] = useState(null);
 
+  // Reset fictional demo records to baseline
+  const handleResetDemo = () => {
+    if (!isDemoMode) return;
+    const demo = getOfficerDemoData();
+    setProfile(demo.profile);
+    setInstitution(demo.institution);
+    setOfficerStats(demo.officerStats);
+    setStudents(demo.students);
+    setOfficerRecruiters(demo.officerRecruiters);
+    setOfficerJobs(demo.officerJobs);
+    setApplications(demo.applications);
+    setInterviews(demo.interviews);
+    setDrives(demo.drives);
+    setActivities(demo.activities);
+    setNotifications(demo.notifications);
+    setDemoToast('Fictional demo data reset to baseline.');
+    setTimeout(() => setDemoToast(''), 4000);
+  };
+
   // Fetch placement officer data on mount
   const fetchOfficerDashboardData = async () => {
     setLoading(true);
+
+    if (isDemoMode) {
+      const demo = getOfficerDemoData();
+      setProfile(demo.profile);
+      setInstitution(demo.institution);
+      setOfficerStats(demo.officerStats);
+      setStudents(demo.students);
+      setOfficerRecruiters(demo.officerRecruiters);
+      setOfficerJobs(demo.officerJobs);
+      setApplications(demo.applications);
+      setInterviews(demo.interviews);
+      setDrives(demo.drives);
+      setActivities(demo.activities);
+      setNotifications(demo.notifications);
+      setLoading(false);
+      return;
+    }
+
     try {
       const [
         profRes,
@@ -159,6 +203,10 @@ export default function OfficerDashboard() {
   };
 
   const handleMarkNotificationRead = async (notifId) => {
+    if (isDemoMode) {
+      setNotifications(prev => prev.map(n => n.id === notifId ? { ...n, is_read: true } : n));
+      return;
+    }
     setMarkingReadId(notifId);
     try {
       await api.patch(`/api/v1/notifications/${notifId}/read/`);
@@ -171,6 +219,12 @@ export default function OfficerDashboard() {
   };
 
   const handleMarkAllNotificationsRead = async () => {
+    if (isDemoMode) {
+      setNotifications(prev => prev.map(n => ({ ...n, is_read: true })));
+      setDemoToast('Demo action completed — all sample notifications marked as read.');
+      setTimeout(() => setDemoToast(''), 4000);
+      return;
+    }
     setMarkingAllRead(true);
     try {
       await api.patch('/api/v1/notifications/read-all/');
@@ -183,6 +237,12 @@ export default function OfficerDashboard() {
   };
 
   const handleViewRecruiterDetails = async (recruiterId) => {
+    if (isDemoMode) {
+      const found = officerRecruiters.find(r => r.id === recruiterId);
+      setSelectedRecruiterDetail(found || null);
+      setShowRecruiterModal(true);
+      return;
+    }
     setLoadingRecruiterDetail(true);
     setShowRecruiterModal(true);
     try {
@@ -198,6 +258,12 @@ export default function OfficerDashboard() {
   };
 
   const handleViewStudentDetails = async (studentId) => {
+    if (isDemoMode) {
+      const found = students.find(s => s.id === studentId);
+      setSelectedStudentDetail(found || null);
+      setShowStudentModal(true);
+      return;
+    }
     setLoadingStudentDetail(true);
     setShowStudentModal(true);
     try {
@@ -213,6 +279,12 @@ export default function OfficerDashboard() {
   };
 
   const handleUpdateRecruiterApproval = async (recruiterId, newStatus) => {
+    if (isDemoMode) {
+      setOfficerRecruiters(prev => prev.map(r => r.id === recruiterId ? { ...r, approval_status: newStatus } : r));
+      setDemoToast(`Demo action completed — recruiter status updated to ${newStatus}. No production data was changed.`);
+      setTimeout(() => setDemoToast(''), 5000);
+      return;
+    }
     setActionLoadingId(`recruiter-${recruiterId}`);
     try {
       await api.patch(`/api/v1/placement-officers/recruiters/${recruiterId}/approval/`, {
@@ -228,6 +300,12 @@ export default function OfficerDashboard() {
   };
 
   const handleUpdateJobApproval = async (jobId, newStatus) => {
+    if (isDemoMode) {
+      setOfficerJobs(prev => prev.map(j => j.id === jobId ? { ...j, status: newStatus } : j));
+      setDemoToast(`Demo action completed — job status updated to ${newStatus}. No production data was changed.`);
+      setTimeout(() => setDemoToast(''), 5000);
+      return;
+    }
     setActionLoadingId(`job-${jobId}`);
     try {
       await api.patch(`/api/v1/placement-officers/jobs/${jobId}/approval/`, {
@@ -243,6 +321,10 @@ export default function OfficerDashboard() {
   };
 
   const handleDownloadResume = async (appId) => {
+    if (isDemoMode) {
+      alert("PRESENTATION DEMO MODE: Candidate resume preview for application #" + appId + ". Fictional demonstration document only — no real file is downloaded.");
+      return;
+    }
     try {
       const response = await api.get(`/api/v1/applications/${appId}/resume/`, {
         responseType: 'blob'
@@ -263,7 +345,7 @@ export default function OfficerDashboard() {
 
   useEffect(() => {
     fetchOfficerDashboardData();
-  }, []);
+  }, [isDemoMode]);
 
   const handleLogout = async () => {
     await logout();
@@ -275,6 +357,38 @@ export default function OfficerDashboard() {
     setSubmittingDrive(true);
     setDriveFormError(null);
     setDriveSuccessMsg('');
+
+    if (isDemoMode) {
+      const newDrive = {
+        id: Date.now(),
+        drive_title: driveFormData.drive_title,
+        drive_date: driveFormData.drive_date,
+        drive_time: driveFormData.drive_time || '09:30:00',
+        venue: driveFormData.venue || 'Campus Auditorium',
+        description: driveFormData.description || 'Fictional placement pool drive.',
+        status: 'Upcoming',
+        participating_companies: [{ company_name: 'Northstar Digital Works (Demo)' }],
+        eligible_branches: 'MCA, B.Tech',
+        registered_students_count: 6
+      };
+      setDrives(prev => [newDrive, ...prev]);
+      setOfficerStats(prev => ({ ...prev, upcoming_drives: (prev?.upcoming_drives || 0) + 1 }));
+      setDriveSuccessMsg('Demo action completed — new placement drive added to demonstration view!');
+      setDemoToast('Demo action completed — new placement drive added! No production data was changed.');
+      setSubmittingDrive(false);
+      setTimeout(() => {
+        setShowDriveModal(false);
+        setDriveSuccessMsg('');
+        setDriveFormData({
+          drive_title: '',
+          drive_date: '',
+          drive_time: '09:30',
+          venue: '',
+          description: ''
+        });
+      }, 1500);
+      return;
+    }
 
     try {
       let formattedDate = driveFormData.drive_date;
@@ -655,13 +769,28 @@ export default function OfficerDashboard() {
 
   return (
     <div className="officer-dashboard-layout">
+      {/* Mobile Sidebar Backdrop */}
+      {mobileSidebarOpen && (
+        <div className="mobile-sidebar-backdrop" onClick={() => setMobileSidebarOpen(false)} />
+      )}
+
       {/* Sidebar Navigation */}
-      <aside className="officer-sidebar">
-        <div className="officer-sidebar-brand" onClick={() => navigate('/')} style={{ cursor: 'pointer' }}>
-          <div className="brand-icon-amber" style={{ background: 'transparent', boxShadow: 'none' }}>
-            <img src="/placentra-logo.png" alt="PLACENTRA Logo" style={{ height: '32px', width: 'auto', objectFit: 'contain' }} />
+      <aside className={`officer-sidebar ${mobileSidebarOpen ? 'mobile-open' : ''}`}>
+        <div className="officer-sidebar-brand">
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', cursor: 'pointer' }} onClick={() => { setMobileSidebarOpen(false); navigate('/'); }}>
+            <div className="brand-icon-amber" style={{ background: 'transparent', boxShadow: 'none' }}>
+              <img src="/placentra-logo.png" alt="PLACENTRA Logo" style={{ height: '32px', width: 'auto', objectFit: 'contain' }} />
+            </div>
+            <span className="brand-title-text">PLACENTRA</span>
           </div>
-          <span className="brand-title-text">PLACENTRA</span>
+          <button 
+            type="button" 
+            className="mobile-sidebar-close-btn" 
+            onClick={() => setMobileSidebarOpen(false)}
+            aria-label="Close menu"
+          >
+            <X size={20} />
+          </button>
         </div>
 
         <div className="officer-sidebar-nav-wrap">
@@ -676,7 +805,7 @@ export default function OfficerDashboard() {
                     <button
                       key={item.id}
                       className={`nav-item-btn ${isActive ? 'active' : ''}`}
-                      onClick={() => setActiveTab(item.id)}
+                      onClick={() => { setActiveTab(item.id); setMobileSidebarOpen(false); }}
                     >
                       <Icon size={18} />
                       <span>{item.label}</span>
@@ -694,7 +823,7 @@ export default function OfficerDashboard() {
         </div>
 
         <div className="sidebar-user-footer">
-          <button className="btn-sidebar-logout" onClick={handleLogout}>
+          <button className="btn-sidebar-logout" onClick={() => { setMobileSidebarOpen(false); handleLogout(); }}>
             <LogOut size={18} />
             <span>Logout</span>
           </button>
@@ -703,11 +832,30 @@ export default function OfficerDashboard() {
 
       {/* Main Content */}
       <main className="officer-main-content">
+        {isDemoMode && (
+          <DemoModeBanner 
+            role="Placement Officer" 
+            onReset={handleResetDemo}
+            actionToast={demoToast}
+            onDismissToast={() => setDemoToast('')}
+          />
+        )}
+
         {/* Top Header Bar */}
         <header className="officer-top-header">
-          <div className="header-welcome-title">
-            <h2>{getGreeting()}, {officerName}</h2>
-            <p>Manage campus placements, students, recruiters, drives and placement activities from one place.</p>
+          <div className="header-left-group">
+            <button 
+              type="button" 
+              className="mobile-sidebar-toggle-btn"
+              onClick={() => setMobileSidebarOpen(true)}
+              aria-label="Open sidebar menu"
+            >
+              <Menu size={22} />
+            </button>
+            <div className="header-welcome-title">
+              <h2>{getGreeting()}, {officerName}</h2>
+              <p>Manage campus placements, students, recruiters, drives and placement activities from one place.</p>
+            </div>
           </div>
 
           <div className="header-actions">
@@ -2162,7 +2310,7 @@ export default function OfficerDashboard() {
               <div className="form-row-2">
                 <div className="form-group">
                   <label>Drive Date *</label>
-                  <DatePicker
+                  <DatePicker 
                     minDate="today"
                     required
                     value={driveFormData.drive_date || ''}

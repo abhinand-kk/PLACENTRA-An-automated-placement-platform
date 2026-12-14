@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { 
   ArrowLeft, 
   CheckCircle2, 
@@ -8,18 +8,21 @@ import {
   Mail, 
   GraduationCap, 
   Save, 
-  Sparkles,
-  ShieldCheck,
-  FileText,
-  Upload
+  Sparkles, 
+  ShieldCheck, 
+  FileText, 
+  Upload 
 } from 'lucide-react';
 import api, { getMediaUrl } from '../../services/api';
 import { validateMobileNumber } from '../../constants/academicData';
 import DatePicker from '../common/DatePicker';
+import DemoModeBanner from '../common/DemoModeBanner';
 import './StudentDashboard.css';
 
 export default function StudentProfileEdit() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const isDemoMode = searchParams.get('demo') === 'panel';
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -65,6 +68,33 @@ export default function StudentProfileEdit() {
   useEffect(() => {
     const fetchProfileData = async () => {
       setLoading(true);
+
+      if (isDemoMode) {
+        setFormData({
+          firstName: 'Maya',
+          middleName: '',
+          lastName: 'Joseph (Demo)',
+          registerNumber: 'RIT25MCA-1042',
+          dob: '2003-05-14',
+          gender: 'Female',
+          bloodGroup: 'O+',
+          primaryEmail: 'maya.joseph@example.test',
+          personalEmail: 'maya.joseph@example.test',
+          mobileNumber: '+91 98765 43210',
+          state: 'Kerala',
+          district: 'Kottayam',
+          city: 'Tech Zone',
+          pincode: '686518',
+          fieldOfStudy: 'Computer Applications & Web Engineering',
+          semester: '4',
+          batch: '2025-2027',
+          cgpa: '8.72',
+          activeBacklogs: '0'
+        });
+        setLoading(false);
+        return;
+      }
+
       try {
         const [profRes, contactRes, eduRes] = await Promise.allSettled([
           api.get('/api/v1/students/profile/'),
@@ -116,10 +146,14 @@ export default function StudentProfileEdit() {
     };
 
     fetchProfileData();
-  }, []);
+  }, [isDemoMode]);
 
   const handleDocumentUpload = async (docType, file) => {
     if (!file) return;
+    if (isDemoMode) {
+      alert("DEMO MODE: Document upload simulated in memory. No files are uploaded to production storage.");
+      return;
+    }
     setUploadingDoc(docType);
     setErrorMsg('');
     setSuccessMsg('');
@@ -182,16 +216,25 @@ export default function StudentProfileEdit() {
     e.preventDefault();
     setErrorMsg('');
     setSuccessMsg('');
+    setSaving(true);
 
     if (formData.mobileNumber) {
       const mobRes = validateMobileNumber(formData.mobileNumber, 'India');
       if (!mobRes.isValid) {
         setErrorMsg(mobRes.message || 'Enter a valid 10-digit Indian mobile number.');
+        setSaving(false);
         return;
       }
     }
 
-    setSaving(true);
+    if (isDemoMode) {
+      setSuccessMsg('Demo action completed — sample profile saved in memory. No production data was changed.');
+      setTimeout(() => {
+        navigate('/student/dashboard?demo=panel');
+      }, 1200);
+      setSaving(false);
+      return;
+    }
 
     try {
       // 1. Basic profile payload
@@ -234,7 +277,7 @@ export default function StudentProfileEdit() {
 
       setSuccessMsg('Profile updated successfully!');
       setTimeout(() => {
-        navigate('/student/dashboard');
+        navigate(isDemoMode ? '/student/dashboard?demo=panel' : '/student/dashboard');
       }, 1200);
     } catch (err) {
       console.error("Profile update error:", err);
@@ -259,13 +302,19 @@ export default function StudentProfileEdit() {
     <div className="student-dashboard-layout" style={{ background: '#F8FAFC', minHeight: '100vh', padding: '32px 0' }}>
       <div style={{ maxWidth: '960px', margin: '0 auto', width: '100%', padding: '0 24px' }}>
         
+        {isDemoMode && (
+          <div style={{ marginBottom: '20px' }}>
+            <DemoModeBanner role="Student Profile" />
+          </div>
+        )}
+
         {/* Header Navigation */}
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '24px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px', marginBottom: '24px' }}>
           <button 
             type="button" 
             className="btn-wizard-secondary"
             style={{ padding: '8px 16px', borderRadius: '8px', display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13.5px' }}
-            onClick={() => navigate('/student/dashboard')}
+            onClick={() => navigate(isDemoMode ? '/student/dashboard?demo=panel' : '/student/dashboard')}
           >
             <ArrowLeft size={16} /> Back to Dashboard
           </button>
@@ -315,7 +364,7 @@ export default function StudentProfileEdit() {
               </div>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '16px' }}>
+            <div className="form-grid-3">
               <div>
                 <label style={{ display: 'block', fontSize: '13px', fontWeight: 700, color: '#334155', marginBottom: '6px' }}>First Name *</label>
                 <input 
@@ -349,7 +398,7 @@ export default function StudentProfileEdit() {
               </div>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: '16px' }}>
+            <div className="form-grid-4" style={{ marginTop: '16px' }}>
               <div>
                 <label style={{ display: 'block', fontSize: '13px', fontWeight: 700, color: '#334155', marginBottom: '6px' }}>Register Number</label>
                 <input 
@@ -414,7 +463,7 @@ export default function StudentProfileEdit() {
               </div>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+            <div className="form-grid-2">
               <div>
                 <label style={{ display: 'block', fontSize: '13px', fontWeight: 700, color: '#334155', marginBottom: '6px' }}>Primary Email *</label>
                 <input 
@@ -438,7 +487,7 @@ export default function StudentProfileEdit() {
               </div>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: '16px' }}>
+            <div className="form-grid-4" style={{ marginTop: '16px' }}>
               <div>
                 <label style={{ display: 'block', fontSize: '13px', fontWeight: 700, color: '#334155', marginBottom: '6px' }}>State</label>
                 <input 
@@ -490,7 +539,7 @@ export default function StudentProfileEdit() {
               </div>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr', gap: '16px' }}>
+            <div className="form-grid-3">
               <div>
                 <label style={{ display: 'block', fontSize: '13px', fontWeight: 700, color: '#334155', marginBottom: '6px' }}>Field of Study / Branch</label>
                 <input 
@@ -533,7 +582,7 @@ export default function StudentProfileEdit() {
               </div>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+            <div className="form-grid-2" style={{ marginTop: '16px' }}>
               <div>
                 <label style={{ display: 'block', fontSize: '13px', fontWeight: 700, color: '#334155', marginBottom: '6px' }}>Current CGPA (0.00 - 10.00)</label>
                 <input 
@@ -569,7 +618,7 @@ export default function StudentProfileEdit() {
               </div>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px' }}>
+            <div className="form-grid-2">
               {/* Profile Photo */}
               <div style={{ background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: '12px', padding: '16px' }}>
                 <label style={{ display: 'block', fontSize: '13.5px', fontWeight: 700, color: '#0A192F', marginBottom: '4px' }}>Profile Photo</label>

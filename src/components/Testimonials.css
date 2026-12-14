@@ -134,3 +134,31 @@
     grid-template-columns: 1fr;
   }
 }
+
+@media (max-width: 640px) {
+  .testimonials-section {
+    padding: 48px 0 40px 0;
+  }
+  .testimonials-container {
+    gap: 10px;
+  }
+  .nav-arrow {
+    display: none;
+  }
+  .testimonial-card {
+    padding: 18px 16px;
+    border-radius: 12px;
+  }
+  .card-top-row {
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+  .user-avatar-img {
+    width: 44px;
+    height: 44px;
+  }
+  .testimonial-quote {
+    font-size: 13px;
+    line-height: 1.5;
+  }
+}

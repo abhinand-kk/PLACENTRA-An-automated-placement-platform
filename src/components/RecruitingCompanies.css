@@ -139,7 +139,30 @@
 }
 
 @media (max-width: 640px) {
+  .companies-section {
+    padding: 40px 0 50px 0;
+  }
   .companies-grid {
     grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+  }
+}
+
+@media (max-width: 380px) {
+  .company-card {
+    padding: 14px 8px;
+    min-height: 80px;
+  }
+  .tcs-main {
+    font-size: 20px;
+  }
+  .logo-infosys, .logo-deloitte {
+    font-size: 17px;
+  }
+  .accenture-text, .wipro-text, .logo-cognizant {
+    font-size: 15px;
+  }
+  .logo-ibm {
+    font-size: 19px;
   }
 }

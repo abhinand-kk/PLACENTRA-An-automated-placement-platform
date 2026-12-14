@@ -268,3 +268,19 @@
   cursor: not-allowed;
   opacity: 0.5;
 }
+
+@media (max-width: 400px) {
+  .dob-calendar-popover {
+    width: 285px;
+    padding: 10px;
+    max-width: calc(100vw - 32px);
+  }
+  .dob-month-select,
+  .dob-year-select {
+    padding: 3px 5px;
+    font-size: 12px;
+  }
+  .dob-day-cell {
+    font-size: 12px;
+  }
+}

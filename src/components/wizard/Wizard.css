@@ -1087,6 +1087,47 @@
   font-weight: 700;
 }
 
+.dropdown-item.empty {
+  color: var(--wizard-text-muted);
+  cursor: default;
+  font-style: italic;
+}
+
+.dropdown-item.loading {
+  color: var(--wizard-text-muted);
+  cursor: default;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.dropdown-item.error {
+  color: #DC2626;
+  cursor: default;
+  background: #FEF2F2;
+}
+
+.dropdown-item.not-listed {
+  color: var(--wizard-purple-primary);
+  font-weight: 600;
+  border-top: 1px dashed var(--wizard-border);
+  background: #F8FAFC;
+}
+
+.dropdown-item.not-listed:hover {
+  background: var(--wizard-purple-light);
+  color: var(--wizard-purple-primary);
+}
+
+.spin-icon {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
 /* STEP 6 - DOCUMENT CARDS */
 .doc-card-container {
   background: #FFFFFF;
@@ -1786,59 +1827,174 @@ input[type="date"].form-control::-webkit-calendar-picker-indicator:hover,
 }
 
 @media (max-width: 992px) {
+  .wizard-top-header {
+    padding: 12px 20px;
+  }
   .wizard-body-layout {
     flex-direction: column;
+    padding: 18px 16px;
+    gap: 18px;
   }
   .wizard-sidebar {
     width: 100%;
+    padding: 18px 16px;
+    border-radius: 14px;
+  }
+  .sidebar-logo {
+    margin-bottom: 14px;
+  }
+  .sidebar-heading {
+    margin-bottom: 14px;
+  }
+  .sidebar-help-card {
+    display: none;
   }
   .sidebar-steps-list {
     flex-direction: row;
     overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    gap: 10px;
+    padding-bottom: 8px;
+    margin-bottom: 0;
+  }
+  .step-item-btn {
+    flex-shrink: 0;
+    width: auto;
+    min-width: 140px;
+    padding: 8px 12px;
+  }
+  .wizard-content-panel {
+    padding: 24px 20px;
+    border-radius: 14px;
   }
   .form-grid-2, .form-grid-3, .review-cards-grid-3, .qual-card-grid, .doc-card-main {
     grid-template-columns: 1fr;
     flex-direction: column;
   }
 }
-.dropdown-item.empty {
-  color: var(--wizard-text-muted);
-  cursor: default;
-  font-style: italic;
+
+@media (max-width: 768px) {
+  .form-grid-2, .form-grid-3, .form-row-2, .form-row-3, .review-cards-grid-3, .qual-card-grid, .doc-card-main {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
 }
 
-.dropdown-item.loading {
-  color: var(--wizard-text-muted);
-  cursor: default;
-  display: flex;
-  align-items: center;
-  gap: 8px;
+@media (max-width: 640px) {
+  .wizard-top-header {
+    padding: 10px 14px;
+  }
+  .wizard-header-title {
+    font-size: 15px;
+  }
+  .btn-header-back {
+    padding: 5px 12px;
+    font-size: 12px;
+  }
+  .wizard-body-layout {
+    padding: 12px 10px;
+    gap: 14px;
+  }
+  .wizard-sidebar {
+    padding: 14px 12px;
+    border-radius: 12px;
+  }
+  .sidebar-title {
+    font-size: 15px;
+  }
+  .sidebar-subtitle {
+    font-size: 11.5px;
+  }
+  .step-desc {
+    display: none;
+  }
+  .step-item-btn {
+    min-width: auto;
+    padding: 6px 10px;
+    gap: 8px;
+  }
+  .step-name {
+    font-size: 12.5px;
+    white-space: nowrap;
+  }
+  .wizard-content-panel {
+    padding: 18px 14px;
+    border-radius: 12px;
+  }
+  .step-header-wrap {
+    gap: 10px;
+    margin-bottom: 16px;
+    padding-bottom: 12px;
+  }
+  .step-icon-tile {
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+  }
+  .step-header-text h2 {
+    font-size: 18px;
+  }
+  .step-header-text p {
+    font-size: 12.5px;
+  }
+  .gender-tile-group {
+    flex-direction: column;
+    gap: 8px;
+  }
+  .gender-tile {
+    width: 100%;
+  }
+  .wizard-footer-actions {
+    margin-top: 24px;
+    padding-top: 14px;
+    gap: 10px;
+  }
+  .btn-wizard-primary, .btn-wizard-secondary {
+    flex: 1;
+    min-width: 110px;
+    padding: 10px 16px;
+    font-size: 13px;
+    justify-content: center;
+  }
+  .modal-overlay {
+    padding: 10px;
+  }
+  .modal-card {
+    max-width: 100%;
+    max-height: 90vh;
+  }
+  .modal-header {
+    padding: 14px 16px;
+  }
+  .modal-header h3 {
+    font-size: 16px;
+  }
+  .modal-body {
+    padding: 16px 14px;
+  }
+  .modal-footer {
+    padding: 12px 14px;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .modal-footer button {
+    flex: 1;
+    min-width: 100px;
+    padding: 8px 12px;
+    font-size: 13px;
+    justify-content: center;
+  }
 }
 
-.dropdown-item.error {
-  color: #DC2626;
-  cursor: default;
-  background: #FEF2F2;
+@media (max-width: 360px) {
+  .wizard-body-layout {
+    padding: 8px 6px;
+  }
+  .wizard-content-panel {
+    padding: 14px 10px;
+  }
+  .btn-wizard-primary, .btn-wizard-secondary {
+    padding: 9px 12px;
+    font-size: 12.5px;
+  }
 }
-
-.dropdown-item.not-listed {
-  color: var(--wizard-purple-primary);
-  font-weight: 600;
-  border-top: 1px dashed var(--wizard-border);
-  background: #F8FAFC;
-}
-
-.dropdown-item.not-listed:hover {
-  background: var(--wizard-purple-light);
-  color: var(--wizard-purple-primary);
-}
-
-.spin-icon {
-  animation: spin 1s linear infinite;
-}
-
-@keyframes spin {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
-}
-

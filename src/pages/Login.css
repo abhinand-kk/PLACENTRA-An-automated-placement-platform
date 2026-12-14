@@ -403,3 +403,42 @@
     font-size: 24px;
   }
 }
+
+@media (max-width: 480px) {
+  .login-top-navbar {
+    padding: 14px 16px;
+  }
+  .login-main-container {
+    padding: 20px 14px 40px 14px;
+  }
+  .login-card {
+    padding: 24px 16px;
+    border-radius: 16px;
+  }
+  .login-title {
+    font-size: 22px;
+  }
+  .login-subtitle {
+    font-size: 13px;
+  }
+  .login-options-row {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+}
+
+@media (max-width: 360px) {
+  .login-top-navbar {
+    padding: 12px 12px;
+  }
+  .login-logo-text {
+    font-size: 18px;
+  }
+  .login-back-home-btn {
+    padding: 6px 12px;
+    font-size: 12.5px;
+  }
+  .login-card {
+    padding: 20px 12px;
+  }
+}

@@ -196,6 +196,49 @@
   z-index: 10;
 }
 
+.header-left-group {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.mobile-sidebar-toggle-btn {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+  background: #F1F5F9;
+  border: 1px solid #CBD5E1;
+  color: #0F172A;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.mobile-sidebar-close-btn {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.1);
+  border: none;
+  color: #FFFFFF;
+  cursor: pointer;
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+.mobile-sidebar-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.65);
+  backdrop-filter: blur(2px);
+  z-index: 1040;
+}
+
 .header-welcome-title h2 {
   font-size: 22px;
   font-weight: 700;
@@ -1020,41 +1063,6 @@
   margin-bottom: 16px;
 }
 
-/* Responsive Breakpoints */
-@media (max-width: 1200px) {
-  .officer-stats-grid-4 {
-    grid-template-columns: repeat(2, 1fr);
-  }
-  .placement-overview-grid {
-    grid-template-columns: repeat(3, 1fr);
-  }
-  .quick-actions-grid {
-    grid-template-columns: repeat(3, 1fr);
-  }
-}
-
-@media (max-width: 900px) {
-  .officer-sidebar {
-    width: 80px;
-    padding: 16px 8px;
-  }
-  .brand-title-text, .nav-item-btn span, .btn-sidebar-logout span, .nav-group-title {
-    display: none;
-  }
-  .officer-top-header {
-    padding: 0 16px;
-  }
-  .dashboard-body-container {
-    padding: 16px;
-  }
-  .placement-overview-grid {
-    grid-template-columns: repeat(2, 1fr);
-  }
-  .quick-actions-grid {
-    grid-template-columns: repeat(2, 1fr);
-  }
-}
-
 /* Student Placement Journey Timeline */
 .placement-timeline {
   display: flex;
@@ -1566,4 +1574,197 @@
   font-size: 11.5px;
   color: #94A3B8;
 }
+
+/* ==========================================================================
+   Responsive Breakpoints for Placement Officer Portal
+   ========================================================================== */
+
+@media (max-width: 1200px) {
+  .officer-stats-grid-4 {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .placement-overview-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .quick-actions-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .company-info-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 992px) {
+  .mobile-sidebar-toggle-btn {
+    display: flex;
+  }
+  .mobile-sidebar-close-btn {
+    display: flex;
+  }
+  .officer-sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    width: 280px;
+    max-width: 85vw;
+    height: 100vh;
+    z-index: 1050;
+    transform: translateX(-100%);
+    transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+  }
+  .officer-sidebar.mobile-open {
+    transform: translateX(0);
+  }
+  .officer-main-content {
+    width: 100%;
+    min-width: 0;
+  }
+  .officer-top-header {
+    padding: 0 16px;
+    height: 68px;
+  }
+  .dashboard-body-container {
+    padding: 20px 16px;
+  }
+}
+
+@media (max-width: 768px) {
+  .officer-top-header {
+    height: auto;
+    min-height: 60px;
+    padding: 10px 14px;
+    gap: 12px;
+  }
+  .header-welcome-title h2 {
+    font-size: 16px;
+  }
+  .header-welcome-title p {
+    display: none;
+  }
+  .dashboard-body-container {
+    padding: 14px 12px;
+    gap: 16px;
+  }
+  .officer-stats-grid-4 {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+  }
+  .placement-overview-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+    padding: 14px;
+  }
+  .quick-actions-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+  }
+  .company-info-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+    padding: 14px;
+  }
+  .student-filter-bar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+  .status-filter-buttons {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .filter-btn {
+    flex: 1;
+    min-width: 80px;
+    text-align: center;
+  }
+  .table-responsive {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    width: 100%;
+    display: block;
+  }
+  .modal-backdrop {
+    padding: 12px;
+  }
+  .drive-modal-content {
+    max-width: calc(100vw - 24px) !important;
+    max-height: 90vh;
+    padding: 18px 14px;
+  }
+  .form-row-2 {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .modal-actions {
+    flex-direction: column-reverse;
+    gap: 10px;
+    align-items: stretch;
+  }
+  .modal-actions button {
+    width: 100%;
+    text-align: center;
+    justify-content: center;
+  }
+  .reports-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+    padding: 14px;
+  }
+  .notifications-filter-pills {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 6px;
+    max-width: 100%;
+  }
+}
+
+@media (max-width: 480px) {
+  .btn-create-drive-header span {
+    display: none;
+  }
+  .btn-create-drive-header {
+    padding: 8px 10px;
+  }
+  .officer-stats-grid-4 {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .placement-overview-grid {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .quick-actions-grid {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .off-stat-card {
+    padding: 16px 14px;
+  }
+  .off-stat-val {
+    font-size: 26px;
+  }
+  .metric-val {
+    font-size: 20px;
+  }
+  .reports-kpi-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .packages-grid {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .dashboard-card-panel {
+    padding: 16px 12px;
+  }
+  .panel-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
+}
+
 

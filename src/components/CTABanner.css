@@ -97,3 +97,36 @@
     align-items: flex-start;
   }
 }
+
+@media (max-width: 640px) {
+  .cta-section {
+    padding: 24px 0 44px 0;
+  }
+  .cta-box {
+    padding: 24px 16px;
+    border-radius: 14px;
+    gap: 20px;
+  }
+  .cta-content-left {
+    gap: 14px;
+  }
+  .cta-title {
+    font-size: 19px;
+  }
+  .cta-desc {
+    font-size: 13px;
+  }
+  .cta-buttons-right {
+    flex-direction: column;
+    width: 100%;
+    gap: 10px;
+  }
+  .cta-btn-start, .cta-btn-contact {
+    width: 100%;
+    justify-content: center;
+    text-align: center;
+    box-sizing: border-box;
+    padding: 11px 18px;
+    font-size: 14px;
+  }
+}

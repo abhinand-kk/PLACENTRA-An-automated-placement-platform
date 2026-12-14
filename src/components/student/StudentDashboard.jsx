@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { 
   LayoutDashboard, 
   User, 
@@ -10,16 +10,21 @@ import {
   Settings, 
   LogOut, 
   GraduationCap, 
-  AlertCircle,
-  Sparkles,
-  X,
-  Edit3,
-  Edit2,
-  Trash2,
-  Plus,
-  Search,
-  ExternalLink,
-  ShieldCheck
+  AlertCircle, 
+  Sparkles, 
+  X, 
+  Edit3, 
+  Edit2, 
+  Trash2, 
+  Plus, 
+  Search, 
+  Menu, 
+  ExternalLink, 
+  ShieldCheck,
+  MapPin,
+  Clock,
+  ArrowRight,
+  CheckCircle2
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import api from '../../services/api';
@@ -27,15 +32,21 @@ import ChangePasswordCard from '../common/ChangePasswordCard';
 import StudentResume from './StudentResume';
 import ExperienceSkillsSelector from '../common/ExperienceSkillsSelector';
 import DatePicker from '../common/DatePicker';
+import DemoModeBanner from '../common/DemoModeBanner';
+import { getStudentDemoData, getRelativeDate, DEMO_JOBS } from '../../demo/panelDemoData';
 import { getMediaUrl } from '../../services/api';
 import './StudentDashboard.css';
 
 export default function StudentDashboard({ initialTab = 'dashboard' }) {
   const navigate = useNavigate();
   const { user, logout } = useAuth();
+  const [searchParams] = useSearchParams();
+  const isDemoMode = searchParams.get('demo') === 'panel';
+  const [demoToast, setDemoToast] = useState('');
 
   // Active Tab State
   const [activeTab, setActiveTab] = useState(initialTab);
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
 
   const [selectedDrive, setSelectedDrive] = useState(null);
 
@@ -81,10 +92,45 @@ export default function StudentDashboard({ initialTab = 'dashboard' }) {
   const [publicJobs, setPublicJobs] = useState([]);
   const [jobTabMode, setJobTabMode] = useState('campus'); // 'campus' | 'reference'
 
+  // Reset fictional demo records to baseline
+  const handleResetDemo = () => {
+    if (!isDemoMode) return;
+    const demo = getStudentDemoData();
+    setProfile(demo.profile);
+    setEducation(demo.profile.current_education);
+    setDashboardStats(demo.dashboardStats);
+    setJobs(demo.jobs);
+    setApplications(demo.applications);
+    setDrives(demo.drives);
+    setScheduledInterviews(demo.interviews);
+    setNotifications(demo.notifications);
+    setUnreadCount(demo.unreadCount);
+    setPublicJobs([]);
+    setDemoToast('Fictional demo data reset to baseline.');
+    setTimeout(() => setDemoToast(''), 4000);
+  };
+
   // Fetch all student data on mount
   useEffect(() => {
     const fetchStudentDashboardData = async () => {
       setLoading(true);
+
+      if (isDemoMode) {
+        const demo = getStudentDemoData();
+        setProfile(demo.profile);
+        setEducation(demo.profile.current_education);
+        setDashboardStats(demo.dashboardStats);
+        setJobs(demo.jobs);
+        setApplications(demo.applications);
+        setDrives(demo.drives);
+        setScheduledInterviews(demo.interviews);
+        setNotifications(demo.notifications);
+        setUnreadCount(demo.unreadCount);
+        setPublicJobs([]);
+        setLoading(false);
+        return;
+      }
+
       try {
         const [
           profRes,
@@ -128,7 +174,7 @@ export default function StudentDashboard({ initialTab = 'dashboard' }) {
     };
 
     fetchStudentDashboardData();
-  }, []);
+  }, [isDemoMode]);
 
   const handleOpenAddExpModal = () => {
     setExpError('');
@@ -194,6 +240,31 @@ export default function StudentDashboard({ initialTab = 'dashboard' }) {
       }
     }
 
+    if (isDemoMode) {
+      const newExpItem = {
+        id: editingExpId || Date.now(),
+        company_name: expFormData.company_name.trim(),
+        designation: expFormData.designation.trim(),
+        employment_type: expFormData.employment_type,
+        location: expFormData.location.trim(),
+        start_date: expFormData.start_date,
+        end_date: expFormData.is_current ? null : (expFormData.end_date || null),
+        description: expFormData.description.trim(),
+        skills: expFormData.skills
+      };
+      setProfile(prev => {
+        const curExp = prev?.experience_set || [];
+        const updatedExp = editingExpId 
+          ? curExp.map(item => item.id === editingExpId ? newExpItem : item)
+          : [newExpItem, ...curExp];
+        return { ...prev, experience_set: updatedExp };
+      });
+      setShowExpModal(false);
+      setDemoToast('Demo action completed — sample experience record updated in memory.');
+      setTimeout(() => setDemoToast(''), 4000);
+      return;
+    }
+
     setSavingExp(true);
     try {
       const payload = {
@@ -231,6 +302,17 @@ export default function StudentDashboard({ initialTab = 'dashboard' }) {
     if (!window.confirm(`Are you sure you want to remove your experience at ${companyName || 'this company'}?`)) {
       return;
     }
+
+    if (isDemoMode) {
+      setProfile(prev => ({
+        ...prev,
+        experience_set: (prev?.experience_set || []).filter(item => item.id !== expId)
+      }));
+      setDemoToast('Demo action completed — sample experience removed from demo state.');
+      setTimeout(() => setDemoToast(''), 4000);
+      return;
+    }
+
     setDeletingExpId(expId);
     try {
       await api.delete(`/api/v1/students/experience/${expId}/`);
@@ -256,6 +338,42 @@ export default function StudentDashboard({ initialTab = 'dashboard' }) {
 
   // Handler for applying to a job directly
   const handleApplyJob = async (jobId) => {
+    if (isDemoMode) {
+      const targetJob = jobs.find(j => j.id === jobId) || DEMO_JOBS.find(j => j.id === jobId);
+      const newApp = {
+        id: Date.now(),
+        student: 201,
+        job: jobId,
+        company_name: targetJob?.recruiter_detail?.company_name || targetJob?.company_name || 'Partner Employer (Demo)',
+        job_title: targetJob?.job_title || 'Software Role',
+        student_name: 'Maya Joseph (Demo)',
+        student_email: 'maya.joseph@example.test',
+        student_phone: '+91 98765 43210',
+        degree: 'Master of Computer Applications (MCA)',
+        cgpa: '8.72',
+        application_status: 'Applied',
+        applied_at: getRelativeDate(0),
+        job_detail: {
+          id: jobId,
+          job_title: targetJob?.job_title || 'Software Role',
+          package_lpa: targetJob?.package_lpa || '5.00',
+          location: targetJob?.location || 'Campus / Hybrid',
+          recruiter_detail: {
+            company_name: targetJob?.recruiter_detail?.company_name || targetJob?.company_name || 'Partner Employer (Demo)'
+          }
+        }
+      };
+      setApplications(prev => [newApp, ...prev]);
+      setDashboardStats(prev => ({
+        ...prev,
+        total_applications: (prev?.total_applications || 0) + 1,
+        active_applications: (prev?.active_applications || 0) + 1
+      }));
+      setDemoToast('Demo action completed — sample job application submitted! No production data was changed.');
+      setTimeout(() => setDemoToast(''), 5000);
+      return;
+    }
+
     try {
       await api.post('/api/v1/applications/', { job: jobId });
       const [appsRes, statsRes] = await Promise.allSettled([
@@ -271,6 +389,14 @@ export default function StudentDashboard({ initialTab = 'dashboard' }) {
 
   // Handler for marking all notifications read
   const handleMarkAllNotificationsRead = async () => {
+    if (isDemoMode) {
+      setUnreadCount(0);
+      setNotifications(prev => prev.map(n => ({ ...n, is_read: true })));
+      setDemoToast('Demo action completed — all sample notifications marked as read.');
+      setTimeout(() => setDemoToast(''), 4000);
+      return;
+    }
+
     try {
       await api.patch('/api/v1/notifications/read-all/');
       setUnreadCount(0);
@@ -281,6 +407,12 @@ export default function StudentDashboard({ initialTab = 'dashboard' }) {
   };
 
   const handleDownloadOfferLetter = async (appId) => {
+    if (isDemoMode) {
+      setDemoToast('Demo action completed — sample offer letter preview for Maya Joseph (Demo) at Northstar Digital Works (Demo).');
+      alert('PRESENTATION DEMO MODE: Candidate Maya Joseph (Demo) was selected for Junior Full-Stack Developer at Northstar Digital Works (Demo) with an annual package of ₹6.50 LPA. This is a demonstration record; no real offer letters are generated or sent.');
+      return;
+    }
+
     try {
       const response = await api.get(`/api/v1/applications/${appId}/offer-letter/`, {
         responseType: 'blob',
@@ -390,80 +522,79 @@ export default function StudentDashboard({ initialTab = 'dashboard' }) {
     return getMediaUrl(photo) || null;
   };
 
+  const primaryNavItems = [
+    { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+    { id: 'profile', label: 'My Profile', icon: User },
+    { id: 'resume', label: 'My Resume', icon: FileText },
+    { id: 'jobs', label: 'Jobs & Opportunities', icon: Briefcase },
+    { id: 'applications', label: 'My Applications', icon: FileText },
+    { id: 'drives', label: 'Placement Drives', icon: Calendar },
+  ];
+
+  const subTabMeta = {
+    profile: { title: 'My Profile', subtitle: 'Manage your personal, academic, and experience details' },
+    resume: { title: 'My Resume', subtitle: 'Build and preview your placement-ready resume' },
+    jobs: { title: 'Jobs & Opportunities', subtitle: 'Explore open campus roles and apply with one click' },
+    applications: { title: 'My Applications', subtitle: 'Track application progress, shortlists, and offer letters' },
+    drives: { title: 'Placement Drives', subtitle: 'Browse upcoming campus recruitment drives and eligibility' },
+    notifications: { title: 'Notifications', subtitle: 'Stay updated on shortlists, drives, and interview invites' },
+    settings: { title: 'Account Settings', subtitle: 'Update your password and portal preferences' },
+  };
+
   return (
-    <div className="student-dashboard-layout">
-      {/* Sidebar Navigation */}
-      <aside className="student-sidebar">
+    <div className="student-dashboard-layout spotlight-layout">
+      {/* Mobile Drawer Backdrop */}
+      {mobileSidebarOpen && (
+        <div className="mobile-sidebar-backdrop" onClick={() => setMobileSidebarOpen(false)} />
+      )}
+
+      {/* Mobile Slide-Out Navigation Drawer */}
+      <aside className={`student-mobile-drawer ${mobileSidebarOpen ? 'mobile-open' : ''}`}>
         <div>
-          <div className="student-sidebar-brand" onClick={() => navigate('/')} style={{ cursor: 'pointer' }}>
-            <div className="brand-icon-box" style={{ background: 'transparent', boxShadow: 'none' }}>
-              <img src="/placentra-logo.png" alt="PLACENTRA Logo" style={{ height: '32px', width: 'auto', objectFit: 'contain' }} />
+          <div className="student-sidebar-brand" style={{ cursor: 'pointer' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }} onClick={() => { setMobileSidebarOpen(false); navigate('/'); }}>
+              <div className="brand-icon-box" style={{ background: 'transparent', boxShadow: 'none' }}>
+                <img src="/placentra-logo.png" alt="PLACENTRA Logo" style={{ height: '32px', width: 'auto', objectFit: 'contain' }} />
+              </div>
+              <span className="brand-title">PLACENTRA</span>
             </div>
-            <span className="brand-title">PLACENTRA</span>
+            <button
+              type="button"
+              className="mobile-sidebar-close-btn"
+              onClick={() => setMobileSidebarOpen(false)}
+              aria-label="Close menu"
+            >
+              <X size={20} />
+            </button>
           </div>
 
           <nav className="student-nav-menu">
-            <button 
-              className={`nav-item-btn ${activeTab === 'dashboard' ? 'active' : ''}`}
-              onClick={() => setActiveTab('dashboard')}
-            >
-              <LayoutDashboard size={18} />
-              <span>Dashboard</span>
-            </button>
+            {primaryNavItems.map((item) => {
+              const Icon = item.icon;
+              return (
+                <button
+                  key={item.id}
+                  className={`nav-item-btn ${activeTab === item.id ? 'active' : ''}`}
+                  onClick={() => { setActiveTab(item.id); setMobileSidebarOpen(false); }}
+                >
+                  <Icon size={18} />
+                  <span>{item.label}</span>
+                </button>
+              );
+            })}
 
-            <button 
-              className={`nav-item-btn ${activeTab === 'profile' ? 'active' : ''}`}
-              onClick={() => setActiveTab('profile')}
-            >
-              <User size={18} />
-              <span>My Profile</span>
-            </button>
-
-            <button 
-              className={`nav-item-btn ${activeTab === 'resume' ? 'active' : ''}`}
-              onClick={() => setActiveTab('resume')}
-            >
-              <FileText size={18} />
-              <span>My Resume</span>
-            </button>
-
-            <button 
-              className={`nav-item-btn ${activeTab === 'jobs' ? 'active' : ''}`}
-              onClick={() => setActiveTab('jobs')}
-            >
-              <Briefcase size={18} />
-              <span>Jobs & Opportunities</span>
-            </button>
-
-
-            <button 
-              className={`nav-item-btn ${activeTab === 'applications' ? 'active' : ''}`}
-              onClick={() => setActiveTab('applications')}
-            >
-              <FileText size={18} />
-              <span>My Applications</span>
-            </button>
-
-            <button 
-              className={`nav-item-btn ${activeTab === 'drives' ? 'active' : ''}`}
-              onClick={() => setActiveTab('drives')}
-            >
-              <Calendar size={18} />
-              <span>Placement Drives</span>
-            </button>
-
-            <button 
+            <button
               className={`nav-item-btn ${activeTab === 'notifications' ? 'active' : ''}`}
-              onClick={() => setActiveTab('notifications')}
+              onClick={() => { setActiveTab('notifications'); setMobileSidebarOpen(false); }}
             >
               <Bell size={18} />
               <span>Notifications</span>
               {unreadCount > 0 && <span className="nav-badge">{unreadCount}</span>}
             </button>
 
-            <button 
+            <button
               className={`nav-item-btn ${activeTab === 'settings' ? 'active' : ''}`}
-              onClick={() => setActiveTab('settings')}
+              onClick={() => { setActiveTab('settings'); setMobileSidebarOpen(false); }}
             >
               <Settings size={18} />
               <span>Settings</span>
@@ -472,145 +603,281 @@ export default function StudentDashboard({ initialTab = 'dashboard' }) {
         </div>
 
         <div className="sidebar-user-footer">
-          <button className="btn-sidebar-logout" onClick={handleLogout}>
+          <button className="btn-sidebar-logout" onClick={() => { setMobileSidebarOpen(false); handleLogout(); }}>
             <LogOut size={18} />
             <span>Logout</span>
           </button>
         </div>
       </aside>
 
-      {/* Main Panel */}
-      <main className="student-main-content">
-        {/* Top Header */}
-        <header className="student-top-header">
-          <div className="header-welcome-title">
-            <h2>Welcome back, {studentName} 👋</h2>
-            <p>Integrated MCA Candidate • {profile?.institution_detail?.institution_name || 'Campus Student'}</p>
+      {/* Sticky Top Horizontal Navigation Bar */}
+      <header className="student-topnav-bar">
+        <div className="topnav-left">
+          <button
+            type="button"
+            className="mobile-sidebar-toggle-btn"
+            onClick={() => setMobileSidebarOpen(true)}
+            aria-label="Open navigation menu"
+          >
+            <Menu size={22} />
+          </button>
+
+          <div className="topnav-brand" onClick={() => setActiveTab('dashboard')} role="button" tabIndex={0}>
+            <img src="/placentra-logo.png" alt="PLACENTRA Logo" className="topnav-brand-logo" />
+            <span className="topnav-brand-text">PLACENTRA</span>
           </div>
 
-          <div className="header-user-avatar">
-            <div className="avatar-circle" style={{ overflow: 'hidden', padding: 0 }}>
+          <nav className="topnav-links" aria-label="Student portal navigation">
+            {primaryNavItems.map((item) => {
+              const Icon = item.icon;
+              const isActive = activeTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  className={`topnav-pill-btn ${isActive ? 'active' : ''}`}
+                  onClick={() => setActiveTab(item.id)}
+                >
+                  <Icon size={15} />
+                  <span>{item.label}</span>
+                </button>
+              );
+            })}
+          </nav>
+        </div>
+
+        <div className="topnav-right">
+          <button
+            type="button"
+            className={`topnav-utility-btn ${activeTab === 'notifications' ? 'active' : ''}`}
+            onClick={() => setActiveTab('notifications')}
+            title="Notifications"
+            aria-label="Notifications"
+          >
+            <Bell size={17} />
+            <span className="topnav-utility-label">Alerts</span>
+            {unreadCount > 0 && <span className="topnav-badge-dot">{unreadCount}</span>}
+          </button>
+
+          <button
+            type="button"
+            className={`topnav-utility-btn ${activeTab === 'settings' ? 'active' : ''}`}
+            onClick={() => setActiveTab('settings')}
+            title="Settings"
+            aria-label="Settings"
+          >
+            <Settings size={17} />
+            <span className="topnav-utility-label">Settings</span>
+          </button>
+
+          <button
+            type="button"
+            className="topnav-avatar-btn"
+            onClick={() => setActiveTab('profile')}
+            title={`${studentName} — View Profile`}
+          >
+            <div className="avatar-circle topnav-avatar" style={{ overflow: 'hidden', padding: 0 }}>
               {profile?.profile_photo ? (
-                <img 
-                  src={getPhotoUrl(profile.profile_photo)} 
-                  alt="Avatar" 
-                  style={{ width: '100%', height: '100%', objectFit: 'cover' }} 
+                <img
+                  src={getPhotoUrl(profile.profile_photo)}
+                  alt="Avatar"
+                  style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                   onError={(e) => { e.target.onerror = null; e.target.style.display = 'none'; }}
                 />
               ) : (
                 profile?.first_name ? profile.first_name[0].toUpperCase() : 'S'
               )}
             </div>
-          </div>
-        </header>
+          </button>
 
-        {/* Dynamic Body Content */}
-        <div className="dashboard-body-container">
-          {activeTab === 'dashboard' && (
-            <>
-              {/* 4 Overview Dashboard Cards */}
-              <div className="dashboard-stats-grid">
-                {/* CARD 1: Profile Completion */}
-                <div className="stat-card">
-                  <div className="stat-card-top">
-                    <div className="stat-icon-wrap stat-icon-purple">
-                      <GraduationCap size={22} />
-                    </div>
-                    <span className="stat-val">{completionPct}%</span>
-                  </div>
-                  <span className="stat-lbl">Profile Completion</span>
-                  <div className="progress-bar-bg">
-                    <div className="progress-bar-fill" style={{ width: `${completionPct}%` }}></div>
-                  </div>
+          <button
+            type="button"
+            className="topnav-logout-btn"
+            onClick={handleLogout}
+            title="Logout"
+          >
+            <LogOut size={15} />
+            <span className="topnav-utility-label">Logout</span>
+          </button>
+        </div>
+      </header>
+
+      {/* Main Content */}
+      <main className="student-main-content spotlight-main">
+        {isDemoMode && (
+          <DemoModeBanner
+            role="Student"
+            onReset={handleResetDemo}
+            actionToast={demoToast}
+            onDismissToast={() => setDemoToast('')}
+          />
+        )}
+
+        {/* Spotlight Hero Strip on Overview Tab / Compact Header on Sub-Tabs */}
+        {activeTab === 'dashboard' ? (
+          <section className="spotlight-hero-band">
+            <div className="spotlight-hero-inner">
+              <div className="spotlight-hero-top">
+                <div>
+                  <span className="spotlight-eyebrow">STUDENT PORTAL</span>
+                  <h2 className="spotlight-title">Welcome back, {studentName}</h2>
+                  <p className="spotlight-subtitle">
+                    {profile?.current_education?.degree || 'Integrated MCA Candidate'} • {profile?.institution_detail?.institution_name || 'Campus Student'}
+                  </p>
                 </div>
 
-                {/* CARD 2: Jobs Applied */}
-                <div className="stat-card">
-                  <div className="stat-card-top">
-                    <div className="stat-icon-wrap stat-icon-green">
-                      <Briefcase size={22} />
-                    </div>
-                    <span className="stat-val">{totalJobsApplied}</span>
-                  </div>
-                  <span className="stat-lbl">Jobs Applied</span>
-                </div>
-
-                {/* CARD 3: Active Applications */}
-                <div className="stat-card">
-                  <div className="stat-card-top">
-                    <div className="stat-icon-wrap stat-icon-amber">
-                      <FileText size={22} />
-                    </div>
-                    <span className="stat-val">{activeApplicationsCount}</span>
-                  </div>
-                  <span className="stat-lbl">Active Applications</span>
-                </div>
-
-                {/* CARD 4: Upcoming Drives */}
-                <div className="stat-card">
-                  <div className="stat-card-top">
-                    <div className="stat-icon-wrap stat-icon-pink">
-                      <Calendar size={22} />
-                    </div>
-                    <span className="stat-val">{upcomingDrivesCount}</span>
-                  </div>
-                  <span className="stat-lbl">Upcoming Drives</span>
+                <div className="spotlight-hero-actions">
+                  <button
+                    type="button"
+                    className="btn-spotlight-secondary"
+                    onClick={() => setActiveTab('jobs')}
+                  >
+                    <Briefcase size={16} />
+                    <span>Browse Jobs</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-spotlight-primary"
+                    onClick={() => setActiveTab(completionPct < 100 ? 'profile' : 'resume')}
+                  >
+                    <Sparkles size={16} />
+                    <span>{completionPct < 100 ? 'Complete Profile' : 'View AI Resume'}</span>
+                  </button>
                 </div>
               </div>
 
-              {/* 2 Grid Sections: Recent Jobs & Campus Drives */}
-              <div className="dashboard-grid-2">
-                {/* Recent Job Recommendations */}
-                <div className="dashboard-card-panel">
-                  <div className="panel-header">
-                    <h3>Recent Job Recommendations</h3>
-                    <button className="nav-item-btn" style={{ width: 'auto', padding: '4px 8px' }} onClick={() => setActiveTab('jobs')}>
-                      View All
-                    </button>
+              {/* 4 Glass KPI Cards inside Deep Navy Spotlight */}
+              <div className="spotlight-kpi-grid">
+                <div className="spotlight-kpi-card" onClick={() => setActiveTab('profile')} role="button" tabIndex={0}>
+                  <div className="spotlight-kpi-top">
+                    <span className="spotlight-kpi-lbl">Profile Completion</span>
+                    <GraduationCap size={18} className="spotlight-kpi-icon" />
                   </div>
-
-                  {recentJobs.length === 0 ? (
-                    <div className="empty-state-box">
-                      <Briefcase size={28} color="#64748B" />
-                      <p>No job postings currently available.</p>
-                    </div>
-                  ) : (
-                    <div className="list-stack">
-                      {recentJobs.map((job) => {
-                        const applied = isJobApplied(job.id);
-                        return (
-                          <div key={job.id} className="list-item-card" style={{ gap: '12px' }}>
-                            <div className="item-main-info" style={{ flex: 1 }}>
-                              <h4>{job.job_title}</h4>
-                              <p className="item-sub-info">
-                                <strong>{job.recruiter_detail?.company_name || 'Company Name'}</strong> • {job.location || 'Remote'} • {job.package_lpa ? `${job.package_lpa} LPA` : 'Salary Not Disclosed'}
-                              </p>
-                            </div>
-                            {applied ? (
-                              <span className="badge-tag badge-applied" style={{ whiteSpace: 'nowrap' }}>✓ Applied</span>
-                            ) : (
-                              <button 
-                                type="button" 
-                                className="btn-wizard-primary" 
-                                style={{ padding: '6px 14px', fontSize: '13px', borderRadius: '8px', whiteSpace: 'nowrap' }} 
-                                onClick={() => handleApplyJob(job.id)}
-                              >
-                                Apply Now
-                              </button>
-                            )}
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
+                  <div className="spotlight-kpi-val">{completionPct}%</div>
+                  <div className="spotlight-progress-bg">
+                    <div className="spotlight-progress-fill" style={{ width: `${completionPct}%` }}></div>
+                  </div>
                 </div>
 
+                <div className="spotlight-kpi-card" onClick={() => setActiveTab('applications')} role="button" tabIndex={0}>
+                  <div className="spotlight-kpi-top">
+                    <span className="spotlight-kpi-lbl">Jobs Applied</span>
+                    <Briefcase size={18} className="spotlight-kpi-icon" />
+                  </div>
+                  <div className="spotlight-kpi-val">{totalJobsApplied}</div>
+                  <span className="spotlight-kpi-note">Total submitted roles</span>
+                </div>
+
+                <div className="spotlight-kpi-card" onClick={() => setActiveTab('applications')} role="button" tabIndex={0}>
+                  <div className="spotlight-kpi-top">
+                    <span className="spotlight-kpi-lbl">Active Applications</span>
+                    <FileText size={18} className="spotlight-kpi-icon" />
+                  </div>
+                  <div className="spotlight-kpi-val">{activeApplicationsCount}</div>
+                  <span className="spotlight-kpi-note">In review or shortlisted</span>
+                </div>
+
+                <div className="spotlight-kpi-card" onClick={() => setActiveTab('drives')} role="button" tabIndex={0}>
+                  <div className="spotlight-kpi-top">
+                    <span className="spotlight-kpi-lbl">Upcoming Drives</span>
+                    <Calendar size={18} className="spotlight-kpi-icon" />
+                  </div>
+                  <div className="spotlight-kpi-val">{upcomingDrivesCount}</div>
+                  <span className="spotlight-kpi-note">Scheduled campus drives</span>
+                </div>
+              </div>
+            </div>
+          </section>
+        ) : (
+          <section className="spotlight-subpage-header">
+            <div className="spotlight-subpage-inner">
+              <div>
+                <span className="spotlight-eyebrow">STUDENT PORTAL</span>
+                <h2 className="spotlight-subpage-title">{subTabMeta[activeTab]?.title || 'Student Portal'}</h2>
+                <p className="spotlight-subtitle">{subTabMeta[activeTab]?.subtitle || ''}</p>
+              </div>
+              <button
+                type="button"
+                className="btn-spotlight-secondary"
+                onClick={() => setActiveTab('dashboard')}
+              >
+                <LayoutDashboard size={15} />
+                <span>Back to Overview</span>
+              </button>
+            </div>
+          </section>
+        )}
+
+        {/* Dynamic Body Content */}
+        <div className="dashboard-body-container spotlight-body">
+          {activeTab === 'dashboard' && (
+            <div className="spotlight-workspace-grid">
+              {/* Left 7 Cols: Recent Job Recommendations */}
+              <div className="dashboard-card-panel spotlight-jobs-panel">
+                <div className="panel-header">
+                  <div>
+                    <h3>Recent Job Recommendations</h3>
+                    <p className="panel-subtitle">Matched opportunities open for your campus batch</p>
+                  </div>
+                  <button type="button" className="btn-panel-link" onClick={() => setActiveTab('jobs')}>
+                    <span>View All</span>
+                    <ArrowRight size={14} />
+                  </button>
+                </div>
+
+                {recentJobs.length === 0 ? (
+                  <div className="empty-state-box">
+                    <Briefcase size={28} color="#64748B" />
+                    <p>No job postings currently available.</p>
+                  </div>
+                ) : (
+                  <div className="list-stack">
+                    {recentJobs.map((job) => {
+                      const applied = isJobApplied(job.id);
+                      return (
+                        <div key={job.id} className="list-item-card spotlight-job-row">
+                          <div className="item-main-info" style={{ flex: 1 }}>
+                            <div className="spotlight-item-title-row">
+                              <h4>{job.job_title}</h4>
+                              {job.package_lpa && (
+                                <span className="spotlight-lpa-pill">{job.package_lpa} LPA</span>
+                              )}
+                            </div>
+                            <p className="item-sub-info">
+                              <strong>{job.recruiter_detail?.company_name || 'Company Name'}</strong> • {job.location || 'Remote'}
+                            </p>
+                          </div>
+                          {applied ? (
+                            <span className="badge-tag badge-applied" style={{ whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                              <CheckCircle2 size={13} />
+                              <span>Applied</span>
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              className="btn-wizard-primary"
+                              style={{ padding: '8px 16px', fontSize: '13px', borderRadius: '8px', whiteSpace: 'nowrap' }}
+                              onClick={() => handleApplyJob(job.id)}
+                            >
+                              Apply Now
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              {/* Right 5 Cols: Agenda Rail (Campus Drives + Scheduled Interviews) */}
+              <div className="spotlight-agenda-col">
                 {/* Upcoming Campus Drives */}
                 <div className="dashboard-card-panel">
                   <div className="panel-header">
                     <h3>Upcoming Campus Drives</h3>
-                    <button className="nav-item-btn" style={{ width: 'auto', padding: '4px 8px' }} onClick={() => setActiveTab('drives')}>
-                      View All
+                    <button type="button" className="btn-panel-link" onClick={() => setActiveTab('drives')}>
+                      <span>View All</span>
+                      <ArrowRight size={14} />
                     </button>
                   </div>
 
@@ -622,20 +889,30 @@ export default function StudentDashboard({ initialTab = 'dashboard' }) {
                   ) : (
                     <div className="list-stack">
                       {upcomingDrivesList.map((drive) => (
-                        <div key={drive.id} className="list-item-card" style={{ gap: '12px' }}>
+                        <div key={drive.id} className="list-item-card spotlight-agenda-card">
                           <div className="item-main-info" style={{ flex: 1 }}>
                             <h4>{drive.drive_title}</h4>
-                            <p className="item-sub-info">
-                              <strong>{drive.recruiter_detail?.company_name || 'Partner Company'}</strong> • 📅 {drive.drive_date} • 📍 {drive.venue || 'Main Campus'}
+                            <p className="item-sub-info spotlight-meta-line">
+                              <strong>{drive.recruiter_detail?.company_name || 'Partner Company'}</strong>
                             </p>
-                            <p className="item-sub-info" style={{ marginTop: '2px', fontSize: '12px', color: '#475569' }}>
+                            <div className="spotlight-meta-chips">
+                              <span className="spotlight-meta-chip">
+                                <Calendar size={12} />
+                                <span>{drive.drive_date}</span>
+                              </span>
+                              <span className="spotlight-meta-chip">
+                                <MapPin size={12} />
+                                <span>{drive.venue || 'Main Campus'}</span>
+                              </span>
+                            </div>
+                            <p className="item-sub-info" style={{ marginTop: '6px', fontSize: '12px', color: '#047857', fontWeight: 600 }}>
                               Eligibility: {drive.job_detail?.minimum_cgpa ? `CGPA ≥ ${drive.job_detail.minimum_cgpa}` : 'All MCA / B.Tech Eligible'}
                             </p>
                           </div>
-                          <button 
-                            type="button" 
-                            className="btn-wizard-secondary" 
-                            style={{ padding: '6px 12px', fontSize: '13px', borderRadius: '8px', whiteSpace: 'nowrap' }} 
+                          <button
+                            type="button"
+                            className="btn-wizard-secondary"
+                            style={{ padding: '7px 12px', fontSize: '12.5px', borderRadius: '8px', whiteSpace: 'nowrap' }}
                             onClick={() => setSelectedDrive(drive)}
                           >
                             View Details
@@ -647,7 +924,7 @@ export default function StudentDashboard({ initialTab = 'dashboard' }) {
                 </div>
 
                 {/* Scheduled Candidate Interviews Panel */}
-                <div className="dashboard-card-panel" style={{ gridColumn: 'span 2' }}>
+                <div className="dashboard-card-panel">
                   <div className="panel-header">
                     <h3>My Scheduled Interviews</h3>
                     <span className="badge-tag badge-open" style={{ background: '#DBEAFE', color: '#1E40AF', padding: '4px 10px', borderRadius: '12px', fontWeight: 700, fontSize: '12px' }}>
@@ -663,28 +940,35 @@ export default function StudentDashboard({ initialTab = 'dashboard' }) {
                   ) : (
                     <div className="list-stack">
                       {scheduledInterviews.map((item) => (
-                        <div key={item.id} className="list-item-card" style={{ gap: '16px', background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: '10px', padding: '14px 18px' }}>
+                        <div key={item.id} className="list-item-card spotlight-interview-card">
                           <div className="item-main-info" style={{ flex: 1 }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '4px' }}>
-                              <span className={`status-pill ${item.interview_type?.includes('Technical') ? 'pill-open' : 'pill-ongoing'}`} style={{ fontSize: '12px', fontWeight: 700 }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px', flexWrap: 'wrap' }}>
+                              <span className={`status-pill ${item.interview_type?.includes('Technical') ? 'pill-open' : 'pill-ongoing'}`} style={{ fontSize: '11.5px', fontWeight: 700 }}>
                                 {item.interview_type}
                               </span>
-                              <span className="status-pill pill-completed" style={{ fontSize: '12px' }}>
+                              <span className="status-pill pill-completed" style={{ fontSize: '11.5px' }}>
                                 {item.status}
                               </span>
                             </div>
-                            <h4 style={{ margin: '4px 0', fontSize: '16px', fontWeight: 700, color: '#0F172A' }}>
-                              {item.job_title} at <span style={{ color: '#2563EB' }}>{item.company_name}</span>
+                            <h4 style={{ margin: '2px 0 4px 0', fontSize: '15px', fontWeight: 700, color: '#0A192F' }}>
+                              {item.job_title} at <span style={{ color: '#059669' }}>{item.company_name}</span>
                             </h4>
-                            <p style={{ margin: '4px 0 0 0', fontSize: '13.5px', color: '#475569' }}>
-                              📅 <strong>{item.interview_date}</strong> at <strong>{item.interview_time}</strong> ({item.duration_minutes} mins) • 📍 Mode: <strong>{item.mode}</strong>
-                            </p>
-                            <p style={{ margin: '4px 0 0 0', fontSize: '13px', color: '#1E293B', wordBreak: 'break-all' }}>
-                              🔗 <strong>Venue / Link:</strong> {item.location_or_link || 'To be shared'}
+                            <div className="spotlight-meta-chips">
+                              <span className="spotlight-meta-chip">
+                                <Clock size={12} />
+                                <span>{item.interview_date} at {item.interview_time} ({item.duration_minutes} mins)</span>
+                              </span>
+                              <span className="spotlight-meta-chip">
+                                <MapPin size={12} />
+                                <span>{item.mode}</span>
+                              </span>
+                            </div>
+                            <p style={{ margin: '6px 0 0 0', fontSize: '12.5px', color: '#1E293B', wordBreak: 'break-all' }}>
+                              <strong>Venue / Link:</strong> {item.location_or_link || 'To be shared'}
                             </p>
                             {item.instructions && (
-                              <p style={{ margin: '6px 0 0 0', fontSize: '12.5px', color: '#64748B', background: '#FFFFFF', padding: '6px 10px', borderRadius: '6px', border: '1px solid #E2E8F0' }}>
-                                💡 <strong>Instructions:</strong> {item.instructions}
+                              <p style={{ margin: '6px 0 0 0', fontSize: '12px', color: '#475569', background: '#FFFFFF', padding: '6px 10px', borderRadius: '6px', border: '1px solid #E2E8F0' }}>
+                                <strong>Instructions:</strong> {item.instructions}
                               </p>
                             )}
                           </div>
@@ -693,9 +977,8 @@ export default function StudentDashboard({ initialTab = 'dashboard' }) {
                     </div>
                   )}
                 </div>
-
               </div>
-            </>
+            </div>
           )}
 
           {/* Profile Tab */}
@@ -735,7 +1018,7 @@ export default function StudentDashboard({ initialTab = 'dashboard' }) {
                   type="button" 
                   className="btn-wizard-primary" 
                   style={{ padding: '8px 18px', fontSize: '13.5px', borderRadius: '8px', display: 'flex', alignItems: 'center', gap: '6px' }}
-                  onClick={() => navigate('/student/profile/edit')}
+                  onClick={() => navigate(isDemoMode ? '/student/profile/edit?demo=panel' : '/student/profile/edit')}
                 >
                   <Edit3 size={15} /> Edit Profile
                 </button>

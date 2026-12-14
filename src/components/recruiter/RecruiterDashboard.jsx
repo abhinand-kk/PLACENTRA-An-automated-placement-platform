@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { 
   LayoutDashboard, 
   Building2, 
@@ -16,17 +16,18 @@ import {
   UserCheck, 
   CheckCircle2, 
   ShieldCheck, 
-  AlertCircle,
-  Sparkles,
-  Search,
-  X,
-  FileText,
-  GraduationCap,
-  ChevronRight,
-  Eye,
-  Edit,
-  UserX,
-  ExternalLink
+  AlertCircle, 
+  Sparkles, 
+  Search, 
+  X, 
+  FileText, 
+  GraduationCap, 
+  ChevronRight, 
+  Eye, 
+  Edit, 
+  UserX, 
+  Menu, 
+  ExternalLink 
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import api from '../../services/api';
@@ -34,14 +35,20 @@ import ChangePasswordCard from '../common/ChangePasswordCard';
 import ScheduleInterviewModal from './ScheduleInterviewModal';
 import RecruiterInterviewCalendar from './RecruiterInterviewCalendar';
 import DatePicker from '../common/DatePicker';
+import DemoModeBanner from '../common/DemoModeBanner';
+import { getRecruiterDemoData, getRelativeDate } from '../../demo/panelDemoData';
 import './RecruiterDashboard.css';
 
 export default function RecruiterDashboard() {
   const navigate = useNavigate();
   const { user, logout } = useAuth();
+  const [searchParams] = useSearchParams();
+  const isDemoMode = searchParams.get('demo') === 'panel';
+  const [demoToast, setDemoToast] = useState('');
 
   // Navigation & UI States
   const [activeTab, setActiveTab] = useState('dashboard');
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [loading, setLoading] = useState(true);
 
   // Schedule Interview Modal States
@@ -88,9 +95,40 @@ export default function RecruiterDashboard() {
   const [notifications, setNotifications] = useState([]);
   const [actionMessage, setActionMessage] = useState('');
 
+  // Reset fictional demo records to baseline
+  const handleResetDemo = () => {
+    if (!isDemoMode) return;
+    const demo = getRecruiterDemoData();
+    setProfile(demo.profile);
+    setRecruiterStats(demo.recruiterStats);
+    setJobs(demo.jobs);
+    setApplications(demo.applications);
+    setInterviews(demo.interviews);
+    setDrives(demo.drives);
+    setNotifications(demo.notifications);
+    setPublicJobs([]);
+    setDemoToast('Fictional demo data reset to baseline.');
+    setTimeout(() => setDemoToast(''), 4000);
+  };
+
   // Fetch recruiter data on mount
   const fetchRecruiterDashboardData = async () => {
     setLoading(true);
+
+    if (isDemoMode) {
+      const demo = getRecruiterDemoData();
+      setProfile(demo.profile);
+      setRecruiterStats(demo.recruiterStats);
+      setJobs(demo.jobs);
+      setApplications(demo.applications);
+      setInterviews(demo.interviews);
+      setDrives(demo.drives);
+      setNotifications(demo.notifications);
+      setPublicJobs([]);
+      setLoading(false);
+      return;
+    }
+
     try {
       const [
         profRes,
@@ -132,7 +170,7 @@ export default function RecruiterDashboard() {
 
   useEffect(() => {
     fetchRecruiterDashboardData();
-  }, []);
+  }, [isDemoMode]);
 
   const handleLogout = async () => {
     await logout();
@@ -146,6 +184,25 @@ export default function RecruiterDashboard() {
 
   // Handle Candidate Status Updates (Shortlist, Interview, Select, Reject)
   const handleUpdateApplicantStatus = async (applicationId, newStatus) => {
+    if (isDemoMode) {
+      setActionMessage('');
+      const updated = applications.map(a => a.id === applicationId ? { ...a, application_status: newStatus } : a);
+      setApplications(updated);
+      if (selectedApp && selectedApp.id === applicationId) {
+        setSelectedApp(prev => prev ? { ...prev, application_status: newStatus } : null);
+      }
+      setRecruiterStats(prev => ({
+        ...prev,
+        shortlisted_candidates: updated.filter(a => a.application_status === 'Shortlisted').length,
+        selected_candidates: updated.filter(a => a.application_status === 'Selected').length
+      }));
+      const msg = `Demo action completed — candidate marked as ${newStatus}. No production data was changed.`;
+      setActionMessage(msg);
+      setDemoToast(msg);
+      setTimeout(() => { setActionMessage(''); setDemoToast(''); }, 5000);
+      return;
+    }
+
     try {
       setActionMessage('');
       const res = await api.patch(`/api/v1/applications/${applicationId}/status/`, { status: newStatus });
@@ -174,6 +231,11 @@ export default function RecruiterDashboard() {
 
   // Handle Secure Candidate Offer Letter Viewing/Downloading
   const handleDownloadOfferLetter = async (appId) => {
+    if (isDemoMode) {
+      alert("PRESENTATION DEMO MODE: Candidate selection offer letter preview for Northstar Digital Works (Demo). Fictional demonstration record only — no real PDF is downloaded.");
+      return;
+    }
+
     try {
       const response = await api.get(`/api/v1/applications/${appId}/offer-letter/`, {
         responseType: 'blob',
@@ -203,6 +265,16 @@ export default function RecruiterDashboard() {
 
   // Handle Resending Selection Offer Letter Email
   const handleResendOfferEmail = async (appId) => {
+    if (isDemoMode) {
+      setActionMessage('Demo action completed — simulated offer letter email dispatched (no actual email sent).');
+      setDemoToast('Demo action completed — simulated offer letter email dispatched (no actual email sent).');
+      if (selectedApp && selectedApp.id === appId) {
+        setSelectedApp(prev => prev ? { ...prev, offer_letter_sent: true } : null);
+      }
+      setTimeout(() => { setActionMessage(''); setDemoToast(''); }, 5000);
+      return;
+    }
+
     try {
       setActionMessage('Sending offer letter email...');
       const res = await api.post(`/api/v1/applications/${appId}/resend-offer-email/`);
@@ -222,6 +294,13 @@ export default function RecruiterDashboard() {
 
   // Handle Opening Candidate Application Review Modal
   const handleViewApplication = async (appId) => {
+    if (isDemoMode) {
+      const found = applications.find(a => a.id === appId);
+      setSelectedApp(found || null);
+      setShowReviewModal(true);
+      return;
+    }
+
     setLoadingAppDetail(true);
     setShowReviewModal(true);
     try {
@@ -238,6 +317,11 @@ export default function RecruiterDashboard() {
 
   // Handle Secure Candidate Resume Viewing/Downloading
   const handleViewResume = async (appId) => {
+    if (isDemoMode) {
+      alert("PRESENTATION DEMO MODE: Viewing simulated resume preview for " + (selectedApp?.student_name || 'candidate') + ". Fictional applicant document only.");
+      return;
+    }
+
     try {
       const response = await api.get(`/api/v1/applications/${appId}/resume/`, {
         responseType: 'blob',
@@ -263,7 +347,6 @@ export default function RecruiterDashboard() {
     }
   };
 
-
   // Handle Post New Job Submit
   const handleCreateJobSubmit = async (e) => {
     e.preventDefault();
@@ -279,6 +362,50 @@ export default function RecruiterDashboard() {
           // Convert DD-MM-YYYY to YYYY-MM-DD
           formattedDeadline = `${parts[2]}-${parts[1]}-${parts[0]}`;
         }
+      }
+
+      if (isDemoMode) {
+        const newDemoJob = {
+          id: Date.now(),
+          job_title: jobFormData.job_title,
+          recruiter: 101,
+          company_name: 'Northstar Digital Works (Demo)',
+          recruiter_detail: {
+            id: 101,
+            company_name: 'Northstar Digital Works (Demo)',
+            company_website: 'https://northstar-digital.example.test',
+            industry: 'Software Development'
+          },
+          description: jobFormData.job_description || 'Full-time software engineering role.',
+          location: jobFormData.location || 'Kochi / Hybrid',
+          work_mode_detail: { name: jobFormData.work_mode || 'Hybrid' },
+          package_lpa: parseFloat(jobFormData.package_lpa) ? parseFloat(jobFormData.package_lpa).toFixed(2) : '5.50',
+          min_cgpa: '6.0',
+          eligible_branches: 'MCA, B.Tech',
+          application_deadline: formattedDeadline || getRelativeDate(30),
+          status: 'Approved',
+          is_active: true,
+          total_applications: 0,
+          posted_at: getRelativeDate(0)
+        };
+        setJobs(prev => [newDemoJob, ...prev]);
+        setRecruiterStats(prev => ({ ...prev, active_jobs: (prev?.active_jobs || 0) + 1 }));
+        setJobSuccessMsg('Demo action completed — sample job posting added to demonstration view!');
+        setDemoToast('Demo action completed — sample job posting created! No production data was changed.');
+        setTimeout(() => {
+          setShowJobModal(false);
+          setJobSuccessMsg('');
+          setJobFormData({
+            job_title: '',
+            location: '',
+            package_lpa: '',
+            work_mode: 'Hybrid',
+            job_description: '',
+            requirements: '',
+            application_deadline: ''
+          });
+        }, 1500);
+        return;
       }
 
       const payload = {
@@ -394,24 +521,39 @@ export default function RecruiterDashboard() {
   const isApproved = profile?.approval_status === 'Approved' || profile?.approval_status === 'APPROVED';
 
   // Derived counts for Overview Cards
-  const activeJobsCount = recruiterStats?.active_jobs ?? jobs.filter(j => j.status === 'Open').length;
-  const totalAppsCount = appStats?.total_applications ?? recruiterStats?.total_applications_received ?? applications.length;
-  const shortlistedCount = appStats?.shortlisted ?? recruiterStats?.shortlisted_students ?? applications.filter(a => a.status === 'Shortlisted').length;
-  const selectedCount = appStats?.selected ?? recruiterStats?.selected_candidates ?? applications.filter(a => a.status === 'Selected').length;
-  const interviewsCount = appStats?.interview_scheduled ?? recruiterStats?.interviews_scheduled ?? applications.filter(a => a.status === 'Interview Scheduled').length;
+  const activeJobsCount = recruiterStats?.active_jobs ?? jobs.filter(j => j.status === 'Open' || j.status === 'Approved').length;
+  const totalAppsCount = recruiterStats?.total_applications ?? appStats?.total_applications ?? recruiterStats?.total_applications_received ?? applications.length;
+  const shortlistedCount = recruiterStats?.shortlisted_candidates ?? appStats?.shortlisted ?? recruiterStats?.shortlisted_students ?? applications.filter(a => (a.application_status || a.status) === 'Shortlisted').length;
+  const selectedCount = recruiterStats?.selected_candidates ?? appStats?.selected ?? applications.filter(a => (a.application_status || a.status) === 'Selected').length;
+  const interviewsCount = recruiterStats?.interviews_scheduled ?? appStats?.interview_scheduled ?? applications.filter(a => (a.application_status || a.status) === 'Interview Scheduled').length;
 
-  const upcomingInterviews = applications.filter(a => a.status === 'Interview Scheduled');
+  const upcomingInterviews = applications.filter(a => (a.application_status || a.status) === 'Interview Scheduled');
 
   return (
     <div className="recruiter-dashboard-layout">
+      {/* Mobile Sidebar Backdrop */}
+      {mobileSidebarOpen && (
+        <div className="mobile-sidebar-backdrop" onClick={() => setMobileSidebarOpen(false)} />
+      )}
+
       {/* Sidebar Navigation */}
-      <aside className="recruiter-sidebar">
+      <aside className={`recruiter-sidebar ${mobileSidebarOpen ? 'mobile-open' : ''}`}>
         <div>
-          <div className="recruiter-sidebar-brand" onClick={() => navigate('/')} style={{ cursor: 'pointer' }}>
-            <div className="brand-icon-purple" style={{ background: 'transparent', boxShadow: 'none' }}>
-              <img src="/placentra-logo.png" alt="PLACENTRA Logo" style={{ height: '32px', width: 'auto', objectFit: 'contain' }} />
+          <div className="recruiter-sidebar-brand" style={{ cursor: 'pointer' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }} onClick={() => { setMobileSidebarOpen(false); navigate('/'); }}>
+              <div className="brand-icon-purple" style={{ background: 'transparent', boxShadow: 'none' }}>
+                <img src="/placentra-logo.png" alt="PLACENTRA Logo" style={{ height: '32px', width: 'auto', objectFit: 'contain' }} />
+              </div>
+              <span className="brand-title-text">PLACENTRA</span>
             </div>
-            <span className="brand-title-text">PLACENTRA</span>
+            <button 
+              type="button" 
+              className="mobile-sidebar-close-btn" 
+              onClick={() => setMobileSidebarOpen(false)}
+              aria-label="Close menu"
+            >
+              <X size={20} />
+            </button>
           </div>
 
           <nav className="recruiter-nav-menu">
@@ -422,7 +564,7 @@ export default function RecruiterDashboard() {
                 <button
                   key={item.id}
                   className={`nav-item-btn ${isActive ? 'active' : ''}`}
-                  onClick={() => setActiveTab(item.id)}
+                  onClick={() => { setActiveTab(item.id); setMobileSidebarOpen(false); }}
                 >
                   <Icon size={18} />
                   <span>{item.label}</span>
@@ -433,7 +575,7 @@ export default function RecruiterDashboard() {
         </div>
 
         <div className="sidebar-user-footer">
-          <button className="btn-sidebar-logout" onClick={handleLogout}>
+          <button className="btn-sidebar-logout" onClick={() => { setMobileSidebarOpen(false); handleLogout(); }}>
             <LogOut size={18} />
             <span>Logout</span>
           </button>
@@ -442,11 +584,30 @@ export default function RecruiterDashboard() {
 
       {/* Main Content */}
       <main className="recruiter-main-content">
+        {isDemoMode && (
+          <DemoModeBanner 
+            role="Recruiter" 
+            onReset={handleResetDemo}
+            actionToast={demoToast}
+            onDismissToast={() => setDemoToast('')}
+          />
+        )}
+
         {/* Top Header Bar */}
         <header className="recruiter-top-header">
-          <div className="header-welcome-title">
-            <h2>{getGreeting()}, {recruiterName}</h2>
-            <p>Manage your job postings, applications, candidates and recruitment activities from one place.</p>
+          <div className="header-left-group">
+            <button 
+              type="button" 
+              className="mobile-sidebar-toggle-btn"
+              onClick={() => setMobileSidebarOpen(true)}
+              aria-label="Open sidebar menu"
+            >
+              <Menu size={22} />
+            </button>
+            <div className="header-welcome-title">
+              <h2>{getGreeting()}, {recruiterName}</h2>
+              <p>Manage your job postings, applications, candidates and recruitment activities from one place.</p>
+            </div>
           </div>
 
           <div className="header-actions">
@@ -1372,7 +1533,7 @@ export default function RecruiterDashboard() {
 
               <div className="form-group">
                 <label>Application Deadline</label>
-                <DatePicker
+                <DatePicker 
                   minDate="today"
                   value={jobFormData.application_deadline || ''}
                   onChange={(val) => setJobFormData({ ...jobFormData, application_deadline: val })}
@@ -1814,6 +1975,7 @@ export default function RecruiterDashboard() {
       {showScheduleModal && schedulingApp && (
         <ScheduleInterviewModal
           application={schedulingApp}
+          isDemoMode={isDemoMode}
           onClose={(duplicateMsg) => {
             setShowScheduleModal(false);
             setSchedulingApp(null);
@@ -1830,14 +1992,20 @@ export default function RecruiterDashboard() {
               setTimeout(() => setActionMessage(''), 7000);
             }
           }}
-          onSuccess={({ message }) => {
+          onSuccess={({ message, interview }) => {
             setShowScheduleModal(false);
             setSchedulingApp(null);
+            if (isDemoMode && interview) {
+              setInterviews(prev => [interview, ...prev]);
+              setApplications(prev => prev.map(a => a.id === interview.application ? { ...a, application_status: 'Interview Scheduled' } : a));
+              setRecruiterStats(prev => ({ ...prev, interviews_scheduled: (prev?.interviews_scheduled || 0) + 1 }));
+            }
             if (message && typeof message === 'string') {
               setActionMessage(message);
-              setTimeout(() => setActionMessage(''), 7000);
+              setDemoToast(message);
+              setTimeout(() => { setActionMessage(''); setDemoToast(''); }, 7000);
             }
-            fetchRecruiterDashboardData();
+            if (!isDemoMode) fetchRecruiterDashboardData();
           }}
         />
       )}

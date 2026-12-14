@@ -126,3 +126,28 @@
     display: none;
   }
 }
+
+@media (max-width: 640px) {
+  .journey-section {
+    padding: 48px 0;
+  }
+  .journey-title {
+    font-size: 24px;
+    margin-bottom: 32px;
+  }
+  .journey-step-card {
+    max-width: 100%;
+    width: 100%;
+  }
+}
+
+@media (max-width: 380px) {
+  .journey-title {
+    font-size: 20px;
+  }
+  .journey-icon-circle {
+    width: 56px;
+    height: 56px;
+  }
+}
+

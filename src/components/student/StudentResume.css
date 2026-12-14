@@ -468,3 +468,71 @@
   font-style: italic;
   margin: 4px 0;
 }
+
+@media (max-width: 768px) {
+  .resume-top-banner {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 16px;
+    gap: 14px;
+  }
+  .resume-header-actions {
+    width: 100%;
+    flex-wrap: wrap;
+    justify-content: space-between;
+  }
+  .a4-resume-sheet {
+    padding: 24px 18px;
+    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.05);
+  }
+  .details-grid-2col {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .detail-item.full-width {
+    grid-column: span 1;
+  }
+}
+
+@media (max-width: 480px) {
+  .a4-resume-sheet {
+    padding: 18px 12px;
+  }
+  .sheet-header {
+    flex-direction: column-reverse;
+    align-items: center;
+    text-align: center;
+    gap: 14px;
+  }
+  .candidate-name {
+    font-size: 1.4rem;
+  }
+  .candidate-contact-line {
+    justify-content: center;
+    gap: 8px;
+  }
+  .bullet-sep {
+    display: none;
+  }
+  .candidate-contact-line span {
+    display: block;
+    width: 100%;
+  }
+  .current-edu-card {
+    padding: 12px 10px;
+  }
+  .edu-main-head {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+  }
+  .resume-table {
+    display: block;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    width: 100%;
+  }
+  .doc-status-pills {
+    grid-template-columns: 1fr;
+  }
+}

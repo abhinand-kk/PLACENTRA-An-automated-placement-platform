@@ -1,9 +1,12 @@
 import React, { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { X, Calendar, Clock, Video, MapPin, FileText, CheckCircle2, AlertCircle } from 'lucide-react';
 import api from '../../services/api';
 import DatePicker from '../common/DatePicker';
 
-export default function ScheduleInterviewModal({ application, onClose, onSuccess, onDuplicate }) {
+export default function ScheduleInterviewModal({ application, onClose, onSuccess, onDuplicate, isDemoMode: propDemoMode }) {
+  const [searchParams] = useSearchParams();
+  const isDemoMode = propDemoMode || searchParams.get('demo') === 'panel';
   const candidateName = application?.student_name || `${application?.student_detail?.first_name || ''} ${application?.student_detail?.last_name || ''}`.trim() || 'Candidate';
   const jobTitle = application?.job_title || application?.job_detail?.job_title || 'Position';
   const companyName = application?.job_detail?.recruiter_detail?.company_name || 'Company';
@@ -26,6 +29,7 @@ export default function ScheduleInterviewModal({ application, onClose, onSuccess
   const [successMsg, setSuccessMsg] = useState('');
 
   React.useEffect(() => {
+    if (isDemoMode) return;
     const fetchExistingInterviews = async () => {
       const appId = application?.id || application?.pk;
       if (!appId) return;
@@ -96,6 +100,35 @@ export default function ScheduleInterviewModal({ application, onClose, onSuccess
         location_or_link: formData.location_or_link,
         instructions: formData.instructions
       };
+
+      if (isDemoMode) {
+        setSuccessMsg("Demo action completed — interview successfully scheduled! No production data was changed.");
+        setTimeout(() => {
+          setSubmitting(false);
+          if (onSuccess) {
+            onSuccess({
+              message: "Demo action completed — interview scheduled! No production data was changed.",
+              interview: {
+                id: Date.now(),
+                application: appId,
+                candidate_name: candidateName,
+                candidate_email: application?.student_email || 'candidate@example.test',
+                job_title: jobTitle,
+                company_name: companyName,
+                interview_date: formattedDate,
+                interview_time: formData.interview_time,
+                interview_type: formData.interview_type,
+                mode: formData.mode,
+                meeting_link: formData.location_or_link,
+                interviewer_name: 'Anita Rao (Demo)',
+                status: 'Scheduled',
+                notes: formData.instructions || 'Fictional demo interview'
+              }
+            });
+          }
+        }, 300);
+        return;
+      }
 
       const res = await api.post('/api/v1/interviews/', payload);
       

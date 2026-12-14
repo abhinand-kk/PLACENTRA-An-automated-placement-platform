@@ -7,6 +7,7 @@
   align-items: center;
   justify-content: center;
   z-index: 10000;
+  padding: 16px;
   animation: fadeIn 0.2s ease-out;
 }
 
@@ -20,6 +21,14 @@
   padding: 32px;
   box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
   color: #f8fafc;
+}
+
+@media (max-width: 480px) {
+  .login-modal-card {
+    padding: 24px 16px;
+    border-radius: 14px;
+    max-width: 100%;
+  }
 }
 
 .btn-modal-close {

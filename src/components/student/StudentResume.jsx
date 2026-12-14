@@ -1,9 +1,13 @@
 import React, { useState, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Download, FileText, CheckCircle2, AlertTriangle, ArrowRight, User, GraduationCap, Briefcase, Award } from 'lucide-react';
 import api, { getMediaUrl } from '../../services/api';
 import './StudentResume.css';
 
 export default function StudentResume({ onNavigateTab }) {
+  const [searchParams] = useSearchParams();
+  const isDemoMode = searchParams.get('demo') === 'panel';
+
   const [resumeData, setResumeData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [downloading, setDownloading] = useState(false);
@@ -11,11 +15,79 @@ export default function StudentResume({ onNavigateTab }) {
 
   useEffect(() => {
     fetchResumeData();
-  }, []);
+  }, [isDemoMode]);
 
   const fetchResumeData = async () => {
     setLoading(true);
     setError(null);
+
+    if (isDemoMode) {
+      setResumeData({
+        profile: {
+          first_name: 'Maya',
+          middle_name: '',
+          last_name: 'Joseph (Demo)',
+          university_reg_no: 'RIT25MCA-1042',
+          institution_name: 'Riverstone Institute of Technology (Demo)',
+          gender: 'Female',
+          date_of_birth: '2003-05-14'
+        },
+        contact: {
+          email: 'maya.joseph@example.test',
+          phone_number: '+91 98765 43210',
+          address_line1: 'Campus Hostel Block 4, Innovation Hills',
+          city: 'Tech Zone',
+          state: 'Kerala',
+          pincode: '686518'
+        },
+        current_education: {
+          degree_name: 'Master of Computer Applications (MCA)',
+          specialization: 'Computer Applications & Web Engineering',
+          institution_name: 'Riverstone Institute of Technology (Demo)',
+          board_university: 'State Technological University',
+          cgpa: '8.72',
+          admission_year: 2025,
+          passing_year: 2027
+        },
+        previous_educations: [
+          {
+            id: 1,
+            degree_name: 'Bachelor of Computer Applications (BCA)',
+            institution_name: 'Riverstone College of Arts & Science (Demo)',
+            board_university: 'State Technological University',
+            cgpa: '8.50',
+            passing_year: 2025
+          },
+          {
+            id: 2,
+            degree_name: 'Higher Secondary Examination (XII)',
+            institution_name: 'St. Teresa Higher Secondary School (Demo)',
+            board_university: 'State Board',
+            cgpa: '8.90',
+            passing_year: 2022
+          }
+        ],
+        experiences: [
+          {
+            id: 1,
+            company_name: 'Apex Web Labs (Demo)',
+            designation: 'Frontend Engineering Intern',
+            employment_type: 'Internship',
+            location: 'Kochi (Remote)',
+            start_date: '2026-06-01',
+            end_date: '2026-09-30',
+            is_current: false,
+            description: 'Architected modular React component hierarchies with accessible ARIA tokens, integrated RESTful APIs using Axios interceptors, and reduced initial bundle load times by 22%.'
+          }
+        ],
+        documents: [],
+        completion_percentage: 95,
+        missing_sections: []
+      });
+      setLoading(false);
+      return;
+    }
+
     try {
       const res = await api.get('/api/v1/students/resume/');
       setResumeData(res.data);
@@ -28,6 +100,11 @@ export default function StudentResume({ onNavigateTab }) {
   };
 
   const handleDownloadPDF = async () => {
+    if (isDemoMode) {
+      alert("DEMO MODE: Sample resume document preview for Maya Joseph (Demo). Fictional demonstration preview only — no actual PDF download triggered.");
+      return;
+    }
+
     try {
       setDownloading(true);
       const response = await api.get('/api/v1/students/resume/download/', {
@@ -87,8 +164,8 @@ export default function StudentResume({ onNavigateTab }) {
       {/* Top Header & Actions */}
       <div className="resume-top-banner">
         <div className="resume-header-info">
-          <h2>My Official Placement Resume</h2>
-          <p>Generated dynamically from your verified institution database records.</p>
+          <h2>{isDemoMode ? 'Official Placement Resume (Sample Preview)' : 'My Official Placement Resume'}</h2>
+          <p>{isDemoMode ? 'PRESENTATION SAMPLE PREVIEW — Fictional candidate profile for Maya Joseph (Demo). No actual student data or personal documents are shown.' : 'Generated dynamically from your verified institution database records.'}</p>
         </div>
 
         <div className="resume-header-actions">
@@ -143,9 +220,9 @@ export default function StudentResume({ onNavigateTab }) {
             <div className="header-text-block">
               <h1 className="candidate-name">{fullName || 'Student Candidate'}</h1>
               <p className="candidate-subtitle">
-                <span>Reg No: <strong>{profile?.register_number || 'N/A'}</strong></span>
+                <span>Reg No: <strong>{profile?.register_number || profile?.university_reg_no || 'N/A'}</strong></span>
                 <span className="bullet-sep">•</span>
-                <span>Institution: <strong>{profile?.institution_detail?.institution_name || 'PLACEMENT INSTITUTION'}</strong></span>
+                <span>Institution: <strong>{profile?.institution_detail?.institution_name || profile?.institution_name || 'PLACEMENT INSTITUTION'}</strong></span>
               </p>
 
               {contact && (
