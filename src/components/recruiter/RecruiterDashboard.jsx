@@ -559,7 +559,7 @@ export default function RecruiterDashboard() {
       )}
 
       {/* Mobile Slide-Out Navigation Drawer */}
-      <aside className={`placentra-mobile-drawer recruiter-sidebar ${mobileSidebarOpen ? 'mobile-open' : ''}`}>
+      <aside className={`placentra-mobile-drawer ${mobileSidebarOpen ? 'mobile-open' : ''}`}>
         <div>
           <div className="recruiter-sidebar-brand" style={{ cursor: 'pointer' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }} onClick={() => { setMobileSidebarOpen(false); navigate('/'); }}>

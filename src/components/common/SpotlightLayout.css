@@ -14,23 +14,26 @@
   position: sticky;
   top: 0;
   z-index: 100;
+  width: 100%;
+  box-sizing: border-box;
   height: 68px;
   background: rgba(255, 255, 255, 0.94);
   backdrop-filter: blur(10px);
   border-bottom: 1px solid var(--border-color, #E2E8F0);
-  padding: 0 28px;
+  padding: 0 24px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 14px;
+  gap: 12px;
 }
 
 .topnav-left {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 14px;
   min-width: 0;
   flex: 1;
+  overflow: hidden;
 }
 
 .topnav-brand {
@@ -226,7 +229,7 @@
 
 /* Mobile Slide-Out Drawer (Hidden on desktop) */
 .placentra-mobile-drawer {
-  display: none;
+  display: none !important;
   background: var(--dark-navy, #0A192F);
   flex-direction: column;
   justify-content: space-between;
@@ -462,6 +465,16 @@
   min-width: 0;
 }
 
+@media (max-width: 1460px) {
+  .topnav-utility-label {
+    display: none;
+  }
+  .topnav-utility-btn,
+  .topnav-logout-btn {
+    padding: 7px 9px;
+  }
+}
+
 @media (max-width: 1280px) {
   .topnav-links {
     display: none;
@@ -470,7 +483,7 @@
     display: flex;
   }
   .placentra-mobile-drawer {
-    display: flex;
+    display: flex !important;
     position: fixed;
     top: 0;
     left: 0;

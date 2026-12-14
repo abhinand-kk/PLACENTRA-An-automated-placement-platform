@@ -801,7 +801,7 @@ export default function OfficerDashboard() {
       )}
 
       {/* Mobile Slide-Out Grouped Navigation Drawer */}
-      <aside className={`placentra-mobile-drawer officer-sidebar ${mobileSidebarOpen ? 'mobile-open' : ''}`}>
+      <aside className={`placentra-mobile-drawer ${mobileSidebarOpen ? 'mobile-open' : ''}`}>
         <div className="officer-sidebar-brand">
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px', cursor: 'pointer' }} onClick={() => { setMobileSidebarOpen(false); navigate('/'); }}>
             <div className="brand-icon-amber" style={{ background: 'transparent', boxShadow: 'none' }}>
