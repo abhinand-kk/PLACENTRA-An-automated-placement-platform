@@ -37,6 +37,7 @@ import RecruiterInterviewCalendar from './RecruiterInterviewCalendar';
 import DatePicker from '../common/DatePicker';
 import DemoModeBanner from '../common/DemoModeBanner';
 import { getRecruiterDemoData, getRelativeDate } from '../../demo/panelDemoData';
+import '../common/SpotlightLayout.css';
 import './RecruiterDashboard.css';
 
 export default function RecruiterDashboard() {
@@ -505,6 +506,18 @@ export default function RecruiterDashboard() {
     { id: 'settings', label: 'Settings', icon: Settings },
   ];
 
+  const primaryNavItems = navItems.filter(item => item.id !== 'notifications' && item.id !== 'settings');
+
+  const subTabMeta = {
+    jobs: { title: 'Job Postings & Market Reference', subtitle: 'Create, manage, and track open campus job vacancies' },
+    applications: { title: 'Candidate Applications', subtitle: 'Review applicants, shortlist talent, and issue selection offers' },
+    candidates: { title: 'Campus Candidates', subtitle: 'Browse eligible students and shortlist top matches' },
+    interviews: { title: 'Interview Schedule', subtitle: 'Manage technical and HR interview rounds and calendar slots' },
+    notifications: { title: 'Employer Notifications', subtitle: 'Updates on job approvals, applications, and interview schedules' },
+    profile: { title: 'Company Profile', subtitle: 'Manage your organization details and hiring preferences' },
+    settings: { title: 'Account Settings', subtitle: 'Update your password and recruiter account preferences' },
+  };
+
   if (loading) {
     return (
       <div className="recruiter-dashboard-layout" style={{ justifyContent: 'center', alignItems: 'center' }}>
@@ -528,16 +541,25 @@ export default function RecruiterDashboard() {
   const interviewsCount = recruiterStats?.interviews_scheduled ?? appStats?.interview_scheduled ?? applications.filter(a => (a.application_status || a.status) === 'Interview Scheduled').length;
 
   const upcomingInterviews = applications.filter(a => (a.application_status || a.status) === 'Interview Scheduled');
+  const unreadNotifsCount = notifications.filter(n => n.is_read === false).length;
+
+  const handleOpenPostJob = () => {
+    if (!isApproved) {
+      alert("Your company profile is pending verification by the Placement Officer. Job posting will be enabled once approved.");
+      return;
+    }
+    setShowJobModal(true);
+  };
 
   return (
-    <div className="recruiter-dashboard-layout">
-      {/* Mobile Sidebar Backdrop */}
+    <div className="recruiter-dashboard-layout spotlight-layout">
+      {/* Mobile Drawer Backdrop */}
       {mobileSidebarOpen && (
         <div className="mobile-sidebar-backdrop" onClick={() => setMobileSidebarOpen(false)} />
       )}
 
-      {/* Sidebar Navigation */}
-      <aside className={`recruiter-sidebar ${mobileSidebarOpen ? 'mobile-open' : ''}`}>
+      {/* Mobile Slide-Out Navigation Drawer */}
+      <aside className={`placentra-mobile-drawer recruiter-sidebar ${mobileSidebarOpen ? 'mobile-open' : ''}`}>
         <div>
           <div className="recruiter-sidebar-brand" style={{ cursor: 'pointer' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }} onClick={() => { setMobileSidebarOpen(false); navigate('/'); }}>
@@ -582,6 +604,101 @@ export default function RecruiterDashboard() {
         </div>
       </aside>
 
+      {/* Sticky Top Horizontal Navigation Bar */}
+      <header className="placentra-topnav-bar">
+        <div className="topnav-left">
+          <button
+            type="button"
+            className="spotlight-drawer-toggle"
+            onClick={() => setMobileSidebarOpen(true)}
+            aria-label="Open navigation menu"
+          >
+            <Menu size={20} />
+          </button>
+
+          <div className="topnav-brand" onClick={() => setActiveTab('dashboard')} role="button" tabIndex={0}>
+            <img src="/placentra-logo.png" alt="PLACENTRA Logo" className="topnav-brand-logo" />
+            <span className="topnav-brand-text">PLACENTRA</span>
+          </div>
+
+          <nav className="topnav-links" aria-label="Recruiter portal navigation">
+            {primaryNavItems.map((item) => {
+              const Icon = item.icon;
+              const isActive = activeTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  className={`topnav-pill-btn ${isActive ? 'active' : ''}`}
+                  onClick={() => setActiveTab(item.id)}
+                >
+                  <Icon size={15} />
+                  <span>{item.label}</span>
+                </button>
+              );
+            })}
+          </nav>
+        </div>
+
+        <div className="topnav-right">
+          <button
+            type="button"
+            className="topnav-primary-cta"
+            disabled={!isApproved}
+            style={!isApproved ? { opacity: 0.65, cursor: 'not-allowed' } : {}}
+            title={!isApproved ? "Your company profile is pending verification by the Placement Officer." : "Post New Job"}
+            onClick={handleOpenPostJob}
+          >
+            <PlusCircle size={15} />
+            <span>Post New Job</span>
+          </button>
+
+          <button
+            type="button"
+            className={`topnav-utility-btn ${activeTab === 'notifications' ? 'active' : ''}`}
+            onClick={() => setActiveTab('notifications')}
+            title="Notifications"
+            aria-label="Notifications"
+          >
+            <Bell size={16} />
+            <span className="topnav-utility-label">Alerts</span>
+            {unreadNotifsCount > 0 && <span className="topnav-badge-dot">{unreadNotifsCount}</span>}
+          </button>
+
+          <button
+            type="button"
+            className={`topnav-utility-btn ${activeTab === 'settings' ? 'active' : ''}`}
+            onClick={() => setActiveTab('settings')}
+            title="Settings"
+            aria-label="Settings"
+          >
+            <Settings size={16} />
+            <span className="topnav-utility-label">Settings</span>
+          </button>
+
+          <button
+            type="button"
+            className="topnav-avatar-btn"
+            onClick={() => setActiveTab('profile')}
+            title={`${companyName} — View Company Profile`}
+          >
+            <div className="topnav-avatar">
+              {companyName ? companyName[0].toUpperCase() : 'C'}
+            </div>
+          </button>
+
+          <button
+            type="button"
+            className="topnav-logout-btn"
+            onClick={handleLogout}
+            title="Logout"
+          >
+            <LogOut size={15} />
+            <span className="topnav-utility-label">Logout</span>
+          </button>
+        </div>
+      </header>
+
       {/* Main Content */}
       <main className="recruiter-main-content">
         {isDemoMode && (
@@ -593,45 +710,116 @@ export default function RecruiterDashboard() {
           />
         )}
 
-        {/* Top Header Bar */}
-        <header className="recruiter-top-header">
-          <div className="header-left-group">
-            <button 
-              type="button" 
-              className="mobile-sidebar-toggle-btn"
-              onClick={() => setMobileSidebarOpen(true)}
-              aria-label="Open sidebar menu"
-            >
-              <Menu size={22} />
-            </button>
-            <div className="header-welcome-title">
-              <h2>{getGreeting()}, {recruiterName}</h2>
-              <p>Manage your job postings, applications, candidates and recruitment activities from one place.</p>
-            </div>
-          </div>
+        {/* Spotlight Hero Band on Overview Tab / Compact Header on Sub-Tabs */}
+        {activeTab === 'dashboard' ? (
+          <section className="spotlight-hero-band">
+            <div className="spotlight-hero-inner">
+              <div className="spotlight-hero-top">
+                <div>
+                  <span className="spotlight-eyebrow">RECRUITER PORTAL • {companyName}</span>
+                  <h2 className="spotlight-title">{getGreeting()}, {recruiterName}</h2>
+                  <p className="spotlight-subtitle">
+                    Manage your job postings, applications, candidates and recruitment activities from one place.
+                  </p>
+                </div>
 
-          <div className="header-actions">
-            <button
-              className="btn-post-job-header"
-              disabled={!isApproved}
-              style={!isApproved ? { opacity: 0.65, cursor: 'not-allowed' } : {}}
-              title={!isApproved ? "Your company profile is pending verification by the Placement Officer." : ""}
-              onClick={() => {
-                if (!isApproved) {
-                  alert("Your company profile is pending verification by the Placement Officer. Job posting will be enabled once approved.");
-                  return;
-                }
-                setShowJobModal(true);
-              }}
-            >
-              <PlusCircle size={18} />
-              <span>+ Post New Job</span>
-            </button>
-            <div className="company-avatar-circle" title={companyName}>
-              {companyName ? companyName[0].toUpperCase() : 'C'}
+                <div className="spotlight-hero-actions">
+                  <button type="button" className="btn-spotlight-secondary" onClick={() => setActiveTab('applications')}>
+                    <FileText size={15} />
+                    <span>View Applications</span>
+                  </button>
+                  <button type="button" className="btn-spotlight-secondary" onClick={() => setActiveTab('candidates')}>
+                    <GraduationCap size={15} />
+                    <span>View Candidates</span>
+                  </button>
+                  <button type="button" className="btn-spotlight-secondary" onClick={() => setActiveTab('interviews')}>
+                    <Calendar size={15} />
+                    <span>Schedule Interview</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-spotlight-primary"
+                    disabled={!isApproved}
+                    style={!isApproved ? { opacity: 0.65, cursor: 'not-allowed' } : {}}
+                    onClick={handleOpenPostJob}
+                  >
+                    <PlusCircle size={16} />
+                    <span>Post New Job</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* 4 Glass KPI Cards */}
+              <div className="spotlight-kpi-grid">
+                <div className="spotlight-kpi-card" onClick={() => setActiveTab('jobs')} role="button" tabIndex={0}>
+                  <div className="spotlight-kpi-top">
+                    <span className="spotlight-kpi-lbl">Active Job Postings</span>
+                    <Briefcase size={18} className="spotlight-kpi-icon" />
+                  </div>
+                  <div className="spotlight-kpi-val">{activeJobsCount}</div>
+                  <span className="spotlight-kpi-note">Currently open for applications</span>
+                </div>
+
+                <div className="spotlight-kpi-card" onClick={() => setActiveTab('applications')} role="button" tabIndex={0}>
+                  <div className="spotlight-kpi-top">
+                    <span className="spotlight-kpi-lbl">Total Applications</span>
+                    <FileText size={18} className="spotlight-kpi-icon" />
+                  </div>
+                  <div className="spotlight-kpi-val">{totalAppsCount}</div>
+                  <span className="spotlight-kpi-note">Candidates applied</span>
+                </div>
+
+                <div className="spotlight-kpi-card" onClick={() => setActiveTab('candidates')} role="button" tabIndex={0}>
+                  <div className="spotlight-kpi-top">
+                    <span className="spotlight-kpi-lbl">Shortlisted Candidates</span>
+                    <UserCheck size={18} className="spotlight-kpi-icon" />
+                  </div>
+                  <div className="spotlight-kpi-val">{shortlistedCount}</div>
+                  <span className="spotlight-kpi-note">Qualified for next rounds</span>
+                </div>
+
+                <div className="spotlight-kpi-card" onClick={() => setActiveTab('applications')} role="button" tabIndex={0}>
+                  <div className="spotlight-kpi-top">
+                    <span className="spotlight-kpi-lbl">Selected Candidates</span>
+                    <CheckCircle2 size={18} className="spotlight-kpi-icon" />
+                  </div>
+                  <div className="spotlight-kpi-val">{selectedCount}</div>
+                  <span className="spotlight-kpi-note">Hired &amp; offered roles</span>
+                </div>
+              </div>
             </div>
-          </div>
-        </header>
+          </section>
+        ) : (
+          <section className="spotlight-subpage-header">
+            <div className="spotlight-subpage-inner">
+              <div>
+                <span className="spotlight-eyebrow">RECRUITER PORTAL • {companyName}</span>
+                <h2 className="spotlight-subpage-title">{subTabMeta[activeTab]?.title || 'Recruiter Portal'}</h2>
+                <p className="spotlight-subtitle">{subTabMeta[activeTab]?.subtitle || ''}</p>
+              </div>
+              <div className="spotlight-hero-actions">
+                <button
+                  type="button"
+                  className="btn-spotlight-secondary"
+                  onClick={() => setActiveTab('dashboard')}
+                >
+                  <LayoutDashboard size={15} />
+                  <span>Back to Overview</span>
+                </button>
+                <button
+                  type="button"
+                  className="btn-spotlight-primary"
+                  disabled={!isApproved}
+                  style={!isApproved ? { opacity: 0.65, cursor: 'not-allowed' } : {}}
+                  onClick={handleOpenPostJob}
+                >
+                  <PlusCircle size={15} />
+                  <span>Post New Job</span>
+                </button>
+              </div>
+            </div>
+          </section>
+        )}
 
         {/* Global Notification Banner */}
         {actionMessage && (
@@ -655,7 +843,7 @@ export default function RecruiterDashboard() {
         )}
 
         {/* Dynamic Body Container */}
-        <div className="dashboard-body-container">
+        <div className="dashboard-body-container spotlight-body">
           {!isApproved && (
             <div style={{
               background: profile?.approval_status === 'Rejected' ? '#FEE2E2' : '#FFFBEB',
@@ -679,80 +867,6 @@ export default function RecruiterDashboard() {
           )}
           {activeTab === 'dashboard' && (
             <>
-              {/* 4 Statistics / Overview Cards */}
-              <div className="recruiter-stats-grid-4">
-                {/* 1. Active Job Postings */}
-                <div className="rec-stat-card">
-                  <div className="rec-stat-header">
-                    <span className="rec-stat-lbl">Active Job Postings</span>
-                    <div className="rec-stat-icon ic-green">
-                      <Briefcase size={22} />
-                    </div>
-                  </div>
-                  <span className="rec-stat-val">{activeJobsCount}</span>
-                  <span className="rec-stat-sub">Currently open for applications</span>
-                </div>
-
-                {/* 2. Total Applications */}
-                <div className="rec-stat-card">
-                  <div className="rec-stat-header">
-                    <span className="rec-stat-lbl">Total Applications</span>
-                    <div className="rec-stat-icon ic-blue">
-                      <FileText size={22} />
-                    </div>
-                  </div>
-                  <span className="rec-stat-val">{totalAppsCount}</span>
-                  <span className="rec-stat-sub">Candidates applied</span>
-                </div>
-
-                {/* 3. Shortlisted Candidates */}
-                <div className="rec-stat-card">
-                  <div className="rec-stat-header">
-                    <span className="rec-stat-lbl">Shortlisted Candidates</span>
-                    <div className="rec-stat-icon ic-purple">
-                      <UserCheck size={22} />
-                    </div>
-                  </div>
-                  <span className="rec-stat-val">{shortlistedCount}</span>
-                  <span className="rec-stat-sub">Qualified for next rounds</span>
-                </div>
-
-                {/* 4. Selected Candidates */}
-                <div className="rec-stat-card">
-                  <div className="rec-stat-header">
-                    <span className="rec-stat-lbl">Selected Candidates</span>
-                    <div className="rec-stat-icon ic-emerald">
-                      <CheckCircle2 size={22} />
-                    </div>
-                  </div>
-                  <span className="rec-stat-val">{selectedCount}</span>
-                  <span className="rec-stat-sub">Hired & offered roles</span>
-                </div>
-              </div>
-
-              {/* Quick Actions Bar */}
-              <div className="quick-actions-card">
-                <h4 className="quick-actions-title">Quick Actions</h4>
-                <div className="quick-actions-grid">
-                  <button className="btn-quick-action" onClick={() => setShowJobModal(true)}>
-                    <PlusCircle size={16} />
-                    <span>Post New Job</span>
-                  </button>
-                  <button className="btn-quick-action" onClick={() => setActiveTab('applications')}>
-                    <FileText size={16} />
-                    <span>View Applications</span>
-                  </button>
-                  <button className="btn-quick-action" onClick={() => setActiveTab('candidates')}>
-                    <GraduationCap size={16} />
-                    <span>View Candidates</span>
-                  </button>
-                  <button className="btn-quick-action" onClick={() => setActiveTab('interviews')}>
-                    <Calendar size={16} />
-                    <span>Schedule Interview</span>
-                  </button>
-                </div>
-              </div>
-
               {/* Phase 1 Recruitment Pipeline Overview */}
               <div className="dashboard-card-panel">
                 <div className="panel-header">
@@ -970,78 +1084,81 @@ export default function RecruiterDashboard() {
                 )}
               </div>
 
-              {/* Upcoming Interviews Section */}
-              <div className="dashboard-card-panel">
-                <div className="panel-header">
-                  <h3>Upcoming Interviews</h3>
-                </div>
-
-                {upcomingInterviews.length === 0 ? (
-                  <div className="empty-state-box">
-                    <Calendar size={36} color="#64748B" />
-                    <p className="empty-state-text">No upcoming interviews.</p>
+              {/* Bottom 2-Column Row: Upcoming Interviews & Company Info */}
+              <div className="spotlight-split-2">
+                {/* Upcoming Interviews Section */}
+                <div className="dashboard-card-panel">
+                  <div className="panel-header">
+                    <h3>Upcoming Interviews</h3>
                   </div>
-                ) : (
-                  <div className="table-responsive">
-                    <table className="rec-jobs-table">
-                      <thead>
-                        <tr>
-                          <th>Candidate</th>
-                          <th>Job Role</th>
-                          <th>Interview Status</th>
-                          <th>Action</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {upcomingInterviews.map((interview) => (
-                          <tr key={interview.id}>
-                            <td>{interview.student_name || 'Candidate'}</td>
-                            <td>{interview.job_title || 'Software Role'}</td>
-                            <td>
-                              <span className="status-pill pill-interview-scheduled">
-                                Scheduled
-                              </span>
-                            </td>
-                            <td>
-                              <button 
-                                className="btn-action-select" 
-                                onClick={() => handleUpdateApplicantStatus(interview.id, 'Selected')}
-                              >
-                                Mark Selected
-                              </button>
-                            </td>
+
+                  {upcomingInterviews.length === 0 ? (
+                    <div className="empty-state-box">
+                      <Calendar size={36} color="#64748B" />
+                      <p className="empty-state-text">No upcoming interviews.</p>
+                    </div>
+                  ) : (
+                    <div className="table-responsive">
+                      <table className="rec-jobs-table">
+                        <thead>
+                          <tr>
+                            <th>Candidate</th>
+                            <th>Job Role</th>
+                            <th>Interview Status</th>
+                            <th>Action</th>
                           </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-              </div>
-
-              {/* Recruiter Company Profile Summary Card */}
-              <div className="dashboard-card-panel">
-                <div className="panel-header">
-                  <h3>Recruiter Company Information</h3>
-                  <button className="btn-link-action" onClick={() => setActiveTab('profile')}>
-                    View Full Profile
-                  </button>
+                        </thead>
+                        <tbody>
+                          {upcomingInterviews.map((interview) => (
+                            <tr key={interview.id}>
+                              <td>{interview.student_name || 'Candidate'}</td>
+                              <td>{interview.job_title || 'Software Role'}</td>
+                              <td>
+                                <span className="status-pill pill-interview-scheduled">
+                                  Scheduled
+                                </span>
+                              </td>
+                              <td>
+                                <button 
+                                  className="btn-action-select" 
+                                  onClick={() => handleUpdateApplicantStatus(interview.id, 'Selected')}
+                                >
+                                  Mark Selected
+                                </button>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
                 </div>
-                <div className="company-info-grid">
-                  <div className="info-item">
-                    <span className="info-label">Company Name</span>
-                    <span className="info-val">{companyName}</span>
+
+                {/* Recruiter Company Profile Summary Card */}
+                <div className="dashboard-card-panel">
+                  <div className="panel-header">
+                    <h3>Recruiter Company Information</h3>
+                    <button className="btn-link-action" onClick={() => setActiveTab('profile')}>
+                      View Full Profile
+                    </button>
                   </div>
-                  <div className="info-item">
-                    <span className="info-label">Recruiter Lead</span>
-                    <span className="info-val">{recruiterName}</span>
-                  </div>
-                  <div className="info-item">
-                    <span className="info-label">Designation</span>
-                    <span className="info-val">{profile?.designation || 'Talent Acquisition Manager'}</span>
-                  </div>
-                  <div className="info-item">
-                    <span className="info-label">Official Email</span>
-                    <span className="info-val">{profile?.official_email || user?.email}</span>
+                  <div className="company-info-grid">
+                    <div className="info-item">
+                      <span className="info-label">Company Name</span>
+                      <span className="info-val">{companyName}</span>
+                    </div>
+                    <div className="info-item">
+                      <span className="info-label">Recruiter Lead</span>
+                      <span className="info-val">{recruiterName}</span>
+                    </div>
+                    <div className="info-item">
+                      <span className="info-label">Designation</span>
+                      <span className="info-val">{profile?.designation || 'Talent Acquisition Manager'}</span>
+                    </div>
+                    <div className="info-item">
+                      <span className="info-label">Official Email</span>
+                      <span className="info-val">{profile?.official_email || user?.email}</span>
+                    </div>
                   </div>
                 </div>
               </div>

@@ -658,6 +658,10 @@
   border: 1px solid #E2E8F0;
 }
 
+.spotlight-split-2 .company-info-grid {
+  grid-template-columns: repeat(2, 1fr);
+}
+
 .info-item {
   display: flex;
   flex-direction: column;

@@ -33,6 +33,7 @@ import ChangePasswordCard from '../common/ChangePasswordCard';
 import DatePicker from '../common/DatePicker';
 import DemoModeBanner from '../common/DemoModeBanner';
 import { getOfficerDemoData } from '../../demo/panelDemoData';
+import '../common/SpotlightLayout.css';
 import './OfficerDashboard.css';
 
 export default function OfficerDashboard() {
@@ -526,6 +527,31 @@ export default function OfficerDashboard() {
     }
   ];
 
+  const topNavItems = [
+    { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+    { id: 'students', label: 'Students', icon: GraduationCap },
+    { id: 'recruiters', label: 'Recruiters', icon: Building2, badge: pendingRecruiterCount > 0 ? pendingRecruiterCount : null },
+    { id: 'jobs', label: 'Jobs', icon: Briefcase, badge: pendingJobCount > 0 ? pendingJobCount : null },
+    { id: 'drives', label: 'Drives', icon: Calendar },
+    { id: 'applications', label: 'Applications', icon: FileText },
+    { id: 'interviews', label: 'Interviews', icon: Clock },
+    { id: 'placements', label: 'Placements', icon: CheckCircle2 },
+    { id: 'reports', label: 'Reports', icon: BarChart3 },
+  ];
+
+  const subTabMeta = {
+    students: { title: 'Campus Student Monitoring', subtitle: 'Monitor registered candidates, academic profiles, and placement status' },
+    applications: { title: 'Campus Applications', subtitle: 'Track all student applications across employers and roles' },
+    placements: { title: 'Placement Outcomes', subtitle: 'Review selected candidates and verified job offers' },
+    recruiters: { title: 'Recruiters & Companies', subtitle: 'Verify employer registrations and manage active hiring partners' },
+    jobs: { title: 'Job Opportunities', subtitle: 'Authorize campus job postings and monitor open vacancies' },
+    drives: { title: 'Placement Drives', subtitle: 'Schedule and coordinate campus recruitment drives' },
+    interviews: { title: 'Interview Monitoring', subtitle: 'Oversee upcoming technical and HR interview schedules' },
+    reports: { title: 'Placement Reports & Analytics', subtitle: 'Export institutional, department, and employer placement summaries' },
+    notifications: { title: 'Officer Notifications', subtitle: 'Alerts on pending recruiter approvals, jobs, and drive activity' },
+    settings: { title: 'Account Settings', subtitle: 'Manage your password and placement cell preferences' },
+  };
+
   // CSV Export utility (RFC 4180 compliant client-side Blob generation)
   const exportToCsv = (filename, headers, rows) => {
     const escapeCell = (val) => {
@@ -768,14 +794,14 @@ export default function OfficerDashboard() {
   });
 
   return (
-    <div className="officer-dashboard-layout">
-      {/* Mobile Sidebar Backdrop */}
+    <div className="officer-dashboard-layout spotlight-layout">
+      {/* Mobile Drawer Backdrop */}
       {mobileSidebarOpen && (
         <div className="mobile-sidebar-backdrop" onClick={() => setMobileSidebarOpen(false)} />
       )}
 
-      {/* Sidebar Navigation */}
-      <aside className={`officer-sidebar ${mobileSidebarOpen ? 'mobile-open' : ''}`}>
+      {/* Mobile Slide-Out Grouped Navigation Drawer */}
+      <aside className={`placentra-mobile-drawer officer-sidebar ${mobileSidebarOpen ? 'mobile-open' : ''}`}>
         <div className="officer-sidebar-brand">
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px', cursor: 'pointer' }} onClick={() => { setMobileSidebarOpen(false); navigate('/'); }}>
             <div className="brand-icon-amber" style={{ background: 'transparent', boxShadow: 'none' }}>
@@ -830,6 +856,101 @@ export default function OfficerDashboard() {
         </div>
       </aside>
 
+      {/* Sticky Top Horizontal Navigation Bar */}
+      <header className="placentra-topnav-bar">
+        <div className="topnav-left">
+          <button
+            type="button"
+            className="spotlight-drawer-toggle"
+            onClick={() => setMobileSidebarOpen(true)}
+            aria-label="Open navigation menu"
+          >
+            <Menu size={20} />
+          </button>
+
+          <div className="topnav-brand" onClick={() => setActiveTab('dashboard')} role="button" tabIndex={0}>
+            <img src="/placentra-logo.png" alt="PLACENTRA Logo" className="topnav-brand-logo" />
+            <span className="topnav-brand-text">PLACENTRA</span>
+          </div>
+
+          <nav className="topnav-links" aria-label="Placement officer navigation">
+            {topNavItems.map((item) => {
+              const Icon = item.icon;
+              const isActive = activeTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  className={`topnav-pill-btn ${isActive ? 'active' : ''}`}
+                  onClick={() => setActiveTab(item.id)}
+                >
+                  <Icon size={15} />
+                  <span>{item.label}</span>
+                  {item.badge != null && <span className="topnav-pill-badge">{item.badge}</span>}
+                </button>
+              );
+            })}
+          </nav>
+        </div>
+
+        <div className="topnav-right">
+          {(activeTab === 'dashboard' || activeTab === 'drives') && (
+            <button
+              type="button"
+              className="topnav-primary-cta"
+              onClick={() => setShowDriveModal(true)}
+            >
+              <PlusCircle size={15} />
+              <span>Create Drive</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            className={`topnav-utility-btn ${activeTab === 'notifications' ? 'active' : ''}`}
+            onClick={() => setActiveTab('notifications')}
+            title="Notifications"
+            aria-label="Notifications"
+          >
+            <Bell size={16} />
+            <span className="topnav-utility-label">Alerts</span>
+            {unreadNotifsCount > 0 && <span className="topnav-badge-dot">{unreadNotifsCount}</span>}
+          </button>
+
+          <button
+            type="button"
+            className={`topnav-utility-btn ${activeTab === 'settings' ? 'active' : ''}`}
+            onClick={() => setActiveTab('settings')}
+            title="Settings"
+            aria-label="Settings"
+          >
+            <Settings size={16} />
+            <span className="topnav-utility-label">Settings</span>
+          </button>
+
+          <button
+            type="button"
+            className="topnav-avatar-btn"
+            onClick={() => setActiveTab('settings')}
+            title={institutionName}
+          >
+            <div className="topnav-avatar">
+              {institutionName ? institutionName[0].toUpperCase() : 'I'}
+            </div>
+          </button>
+
+          <button
+            type="button"
+            className="topnav-logout-btn"
+            onClick={handleLogout}
+            title="Logout"
+          >
+            <LogOut size={15} />
+            <span className="topnav-utility-label">Logout</span>
+          </button>
+        </div>
+      </header>
+
       {/* Main Content */}
       <main className="officer-main-content">
         {isDemoMode && (
@@ -841,101 +962,119 @@ export default function OfficerDashboard() {
           />
         )}
 
-        {/* Top Header Bar */}
-        <header className="officer-top-header">
-          <div className="header-left-group">
-            <button 
-              type="button" 
-              className="mobile-sidebar-toggle-btn"
-              onClick={() => setMobileSidebarOpen(true)}
-              aria-label="Open sidebar menu"
-            >
-              <Menu size={22} />
-            </button>
-            <div className="header-welcome-title">
-              <h2>{getGreeting()}, {officerName}</h2>
-              <p>Manage campus placements, students, recruiters, drives and placement activities from one place.</p>
-            </div>
-          </div>
-
-          <div className="header-actions">
-            {(activeTab === 'dashboard' || activeTab === 'drives') && (
-              <button className="btn-create-drive-header" onClick={() => setShowDriveModal(true)}>
-                <PlusCircle size={18} />
-                <span>Create Placement Drive</span>
-              </button>
-            )}
-            <div className="officer-avatar-circle" title={institutionName}>
-              {institutionName ? institutionName[0].toUpperCase() : 'I'}
-            </div>
-          </div>
-        </header>
-
-        {/* Dynamic Body Container */}
-        <div className="dashboard-body-container">
-          {activeTab === 'dashboard' && (
-            <>
-              {/* 4 Primary Statistics / Overview Cards */}
-              <div className="officer-stats-grid-4">
-                {/* 1. Registered Students */}
-                <div className="off-stat-card">
-                  <div className="off-stat-header">
-                    <span className="off-stat-lbl">Registered Students</span>
-                    <div className="off-stat-icon ic-blue">
-                      <GraduationCap size={22} />
-                    </div>
-                  </div>
-                  <span className="off-stat-val">{regStudentsCount}</span>
-                  <span className="off-stat-sub">Campus registered candidates</span>
+        {/* Spotlight Hero Band on Overview Tab / Compact Header on Sub-Tabs */}
+        {activeTab === 'dashboard' ? (
+          <section className="spotlight-hero-band">
+            <div className="spotlight-hero-inner">
+              <div className="spotlight-hero-top">
+                <div>
+                  <span className="spotlight-eyebrow">PLACEMENT OFFICER • {institutionName}</span>
+                  <h2 className="spotlight-title">{getGreeting()}, {officerName}</h2>
+                  <p className="spotlight-subtitle">
+                    Manage campus placements, students, recruiters, drives and placement activities from one place.
+                  </p>
                 </div>
 
-                {/* 2. Active Recruiters / Companies */}
-                <div className="off-stat-card">
-                  <div className="off-stat-header">
-                    <span className="off-stat-lbl">Active Recruiters</span>
-                    <div className="off-stat-icon ic-green">
-                      <Building2 size={22} />
-                    </div>
+                <div className="spotlight-hero-actions">
+                  <button type="button" className="btn-spotlight-secondary" onClick={() => setActiveTab('reports')}>
+                    <BarChart3 size={15} />
+                    <span>View Reports</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-spotlight-primary"
+                    onClick={() => setShowDriveModal(true)}
+                  >
+                    <PlusCircle size={16} />
+                    <span>Create Placement Drive</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* 4 Glass KPI Cards */}
+              <div className="spotlight-kpi-grid">
+                <div className="spotlight-kpi-card" onClick={() => setActiveTab('students')} role="button" tabIndex={0}>
+                  <div className="spotlight-kpi-top">
+                    <span className="spotlight-kpi-lbl">Registered Students</span>
+                    <GraduationCap size={18} className="spotlight-kpi-icon" />
                   </div>
-                  <span className="off-stat-val">{approvedCompaniesCount} <span style={{ fontSize: '18px', fontWeight: 600, color: '#64748B' }}>/ {recruitersCount}</span></span>
-                  <span className="off-stat-sub">
-                    {pendingRecruiterCount > 0 ? (
-                      <span style={{ color: '#D97706', fontWeight: 700 }}>{pendingRecruiterCount} Pending Approvals</span>
-                    ) : (
-                      'All accounts approved'
-                    )}
+                  <div className="spotlight-kpi-val">{regStudentsCount}</div>
+                  <span className="spotlight-kpi-note">Campus registered candidates</span>
+                </div>
+
+                <div className="spotlight-kpi-card" onClick={() => setActiveTab('recruiters')} role="button" tabIndex={0}>
+                  <div className="spotlight-kpi-top">
+                    <span className="spotlight-kpi-lbl">Active Recruiters</span>
+                    <Building2 size={18} className="spotlight-kpi-icon" />
+                  </div>
+                  <div className="spotlight-kpi-val">
+                    {approvedCompaniesCount} <span className="spotlight-kpi-sub-val">/ {recruitersCount}</span>
+                  </div>
+                  <span className={pendingRecruiterCount > 0 ? 'spotlight-kpi-note-warn' : 'spotlight-kpi-note'}>
+                    {pendingRecruiterCount > 0 ? `${pendingRecruiterCount} Pending Approvals` : 'All accounts approved'}
                   </span>
                 </div>
 
-                {/* 3. Active Placement Drives */}
-                <div className="off-stat-card">
-                  <div className="off-stat-header">
-                    <span className="off-stat-lbl">Scheduled Drives</span>
-                    <div className="off-stat-icon ic-pink">
-                      <Calendar size={22} />
-                    </div>
+                <div className="spotlight-kpi-card" onClick={() => setActiveTab('drives')} role="button" tabIndex={0}>
+                  <div className="spotlight-kpi-top">
+                    <span className="spotlight-kpi-lbl">Scheduled Drives</span>
+                    <Calendar size={18} className="spotlight-kpi-icon" />
                   </div>
-                  <span className="off-stat-val">{upcomingDrivesCount}</span>
-                  <span className="off-stat-sub">Upcoming & ongoing drives</span>
+                  <div className="spotlight-kpi-val">{upcomingDrivesCount}</div>
+                  <span className="spotlight-kpi-note">Upcoming &amp; ongoing drives</span>
                 </div>
 
-                {/* 4. Students Placed */}
-                <div className="off-stat-card">
-                  <div className="off-stat-header">
-                    <span className="off-stat-lbl">Students Placed</span>
-                    <div className="off-stat-icon ic-emerald">
-                      <CheckCircle2 size={22} />
-                    </div>
+                <div className="spotlight-kpi-card" onClick={() => setActiveTab('placements')} role="button" tabIndex={0}>
+                  <div className="spotlight-kpi-top">
+                    <span className="spotlight-kpi-lbl">Students Placed</span>
+                    <CheckCircle2 size={18} className="spotlight-kpi-icon" />
                   </div>
-                  <span className="off-stat-val">{uniquePlacedCount}</span>
-                  <span className="off-stat-sub">
-                    {totalOffersCount > uniquePlacedCount 
+                  <div className="spotlight-kpi-val">{uniquePlacedCount}</div>
+                  <span className="spotlight-kpi-note">
+                    {totalOffersCount > uniquePlacedCount
                       ? `${totalOffersCount} total selection offers`
                       : 'Candidates with job selections'}
                   </span>
                 </div>
               </div>
+            </div>
+          </section>
+        ) : (
+          <section className="spotlight-subpage-header">
+            <div className="spotlight-subpage-inner">
+              <div>
+                <span className="spotlight-eyebrow">PLACEMENT OFFICER • {institutionName}</span>
+                <h2 className="spotlight-subpage-title">{subTabMeta[activeTab]?.title || 'Officer Portal'}</h2>
+                <p className="spotlight-subtitle">{subTabMeta[activeTab]?.subtitle || ''}</p>
+              </div>
+              <div className="spotlight-hero-actions">
+                <button
+                  type="button"
+                  className="btn-spotlight-secondary"
+                  onClick={() => setActiveTab('dashboard')}
+                >
+                  <LayoutDashboard size={15} />
+                  <span>Back to Overview</span>
+                </button>
+                {activeTab === 'drives' && (
+                  <button
+                    type="button"
+                    className="btn-spotlight-primary"
+                    onClick={() => setShowDriveModal(true)}
+                  >
+                    <PlusCircle size={15} />
+                    <span>Create Placement Drive</span>
+                  </button>
+                )}
+              </div>
+            </div>
+          </section>
+        )}
 
+        {/* Dynamic Body Container */}
+        <div className="dashboard-body-container spotlight-body">
+          {activeTab === 'dashboard' && (
+            <>
               {/* Action-Oriented Pending Verification & Approvals Section */}
               {(pendingRecruiterCount > 0 || pendingJobCount > 0) ? (
                 <div className="pending-approvals-panel">
