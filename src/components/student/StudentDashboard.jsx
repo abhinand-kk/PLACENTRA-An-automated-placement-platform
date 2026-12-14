@@ -35,6 +35,7 @@ import DatePicker from '../common/DatePicker';
 import DemoModeBanner from '../common/DemoModeBanner';
 import { getStudentDemoData, getRelativeDate, DEMO_JOBS } from '../../demo/panelDemoData';
 import { getMediaUrl } from '../../services/api';
+import '../common/SpotlightLayout.css';
 import './StudentDashboard.css';
 
 export default function StudentDashboard({ initialTab = 'dashboard' }) {
@@ -549,7 +550,7 @@ export default function StudentDashboard({ initialTab = 'dashboard' }) {
       )}
 
       {/* Mobile Slide-Out Navigation Drawer */}
-      <aside className={`student-mobile-drawer ${mobileSidebarOpen ? 'mobile-open' : ''}`}>
+      <aside className={`placentra-mobile-drawer ${mobileSidebarOpen ? 'mobile-open' : ''}`}>
         <div>
           <div className="student-sidebar-brand" style={{ cursor: 'pointer' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }} onClick={() => { setMobileSidebarOpen(false); navigate('/'); }}>
@@ -611,15 +612,15 @@ export default function StudentDashboard({ initialTab = 'dashboard' }) {
       </aside>
 
       {/* Sticky Top Horizontal Navigation Bar */}
-      <header className="student-topnav-bar">
+      <header className="placentra-topnav-bar">
         <div className="topnav-left">
           <button
             type="button"
-            className="mobile-sidebar-toggle-btn"
+            className="spotlight-drawer-toggle"
             onClick={() => setMobileSidebarOpen(true)}
             aria-label="Open navigation menu"
           >
-            <Menu size={22} />
+            <Menu size={20} />
           </button>
 
           <div className="topnav-brand" onClick={() => setActiveTab('dashboard')} role="button" tabIndex={0}>
