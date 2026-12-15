@@ -5,7 +5,8 @@ from .models import (
     StudentCurrentEducation,
     StudentPreviousEducation,
     StudentExperience,
-    StudentDocument
+    StudentDocument,
+    ResumeAnalysis
 )
 
 class StudentContactInline(admin.StackedInline):
@@ -79,3 +80,11 @@ class StudentExperienceAdmin(admin.ModelAdmin):
 class StudentDocumentAdmin(admin.ModelAdmin):
     list_display = ('student', 'uploaded_at')
     search_fields = ('student__register_number', 'student__first_name')
+
+
+@admin.register(ResumeAnalysis)
+class ResumeAnalysisAdmin(admin.ModelAdmin):
+    list_display = ('student', 'resume_file_name', 'overall_score', 'status', 'is_fresher', 'model_name', 'created_at')
+    list_filter = ('status', 'is_fresher', 'model_name')
+    search_fields = ('student__register_number', 'student__first_name', 'resume_file_name', 'resume_hash')
+    readonly_fields = ('resume_hash', 'created_at', 'updated_at')

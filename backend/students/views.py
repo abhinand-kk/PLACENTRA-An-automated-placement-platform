@@ -1,13 +1,17 @@
 import os
 import random
 import datetime
+import logging
 import traceback
+from datetime import timedelta
 from rest_framework import status, permissions
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
 from django.shortcuts import get_object_or_404
 from django.conf import settings
+from django.db import IntegrityError, transaction
+from django.utils import timezone
 
 from .models import (
     StudentProfile,
@@ -15,7 +19,8 @@ from .models import (
     StudentCurrentEducation,
     StudentPreviousEducation,
     StudentExperience,
-    StudentDocument
+    StudentDocument,
+    ResumeAnalysis
 )
 from .serializers import (
     StudentProfileSerializer,
@@ -23,8 +28,28 @@ from .serializers import (
     StudentCurrentEducationSerializer,
     StudentPreviousEducationSerializer,
     StudentExperienceSerializer,
-    StudentDocumentSerializer
+    StudentDocumentSerializer,
+    ResumeAnalysisSerializer
 )
+from .resume_scorer import (
+    ANALYSIS_DISCLAIMER,
+    SmartResumeError,
+    analyze_resume_with_gemini,
+    compute_resume_hash,
+    extract_text_from_pdf,
+    read_student_resume_bytes,
+    sanitize_resume_text,
+)
+
+logger = logging.getLogger('placentra')
+
+
+class IsStudentUser(permissions.BasePermission):
+    """Restricts access strictly to authenticated student accounts."""
+
+    def has_permission(self, request, view):
+        user = getattr(request, 'user', None)
+        return bool(user and user.is_authenticated and getattr(user, 'role', None) == 'student')
 
 
 def get_student_profile(user):
@@ -574,4 +599,215 @@ class StudentResumeDownloadView(APIView):
         except Exception as e:
             traceback.print_exc()
             return Response({'error': f'Failed to generate PDF resume: {str(e)}'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+
+STALE_PENDING_ANALYSIS_SECONDS = 180
+
+
+def _get_resume_status_metadata(profile):
+    doc = StudentDocument.objects.filter(student=profile).first()
+    has_uploaded_resume = bool(doc and getattr(doc, 'resume', None) and doc.resume.name)
+    resume_file_name = os.path.basename(doc.resume.name) if has_uploaded_resume else None
+    resume_uploaded_at = doc.uploaded_at if has_uploaded_resume else None
+
+    stale_cutoff = timezone.now() - timedelta(seconds=STALE_PENDING_ANALYSIS_SECONDS)
+    in_progress = ResumeAnalysis.objects.filter(
+        student=profile,
+        status=ResumeAnalysis.Status.PENDING,
+        created_at__gte=stale_cutoff,
+    ).exists()
+
+    latest = ResumeAnalysis.objects.filter(
+        student=profile,
+        status=ResumeAnalysis.Status.COMPLETED,
+    ).first()
+
+    is_outdated = False
+    if latest is not None:
+        if not has_uploaded_resume:
+            is_outdated = True
+        elif latest.resume_file_name != resume_file_name:
+            is_outdated = True
+        elif (
+            resume_uploaded_at is not None
+            and latest.resume_uploaded_at is not None
+            and resume_uploaded_at > latest.resume_uploaded_at
+        ):
+            is_outdated = True
+
+    return {
+        'has_uploaded_resume': has_uploaded_resume,
+        'resume_file_name': resume_file_name,
+        'resume_uploaded_at': resume_uploaded_at,
+        'in_progress': in_progress,
+        'is_outdated': is_outdated,
+        'latest': latest,
+    }
+
+
+class StudentResumeScoreLatestView(APIView):
+    permission_classes = [permissions.IsAuthenticated, IsStudentUser]
+
+    def get(self, request):
+        profile = get_student_profile(request.user)
+        if not profile:
+            return Response({'error': 'Student profile not found.'}, status=status.HTTP_404_NOT_FOUND)
+
+        meta = _get_resume_status_metadata(profile)
+        latest = meta['latest']
+        return Response({
+            'analysis': ResumeAnalysisSerializer(latest).data if latest else None,
+            'has_uploaded_resume': meta['has_uploaded_resume'],
+            'resume_file_name': meta['resume_file_name'],
+            'resume_uploaded_at': meta['resume_uploaded_at'],
+            'is_outdated': meta['is_outdated'],
+            'in_progress': meta['in_progress'],
+            'disclaimer': ANALYSIS_DISCLAIMER,
+        }, status=status.HTTP_200_OK)
+
+
+class StudentResumeScoreHistoryView(APIView):
+    permission_classes = [permissions.IsAuthenticated, IsStudentUser]
+
+    def get(self, request):
+        profile = get_student_profile(request.user)
+        if not profile:
+            return Response({'error': 'Student profile not found.'}, status=status.HTTP_404_NOT_FOUND)
+
+        analyses = ResumeAnalysis.objects.filter(
+            student=profile,
+            status=ResumeAnalysis.Status.COMPLETED,
+        )[:20]
+        serializer = ResumeAnalysisSerializer(analyses, many=True)
+        return Response({
+            'results': serializer.data,
+            'count': len(serializer.data),
+        }, status=status.HTTP_200_OK)
+
+
+class StudentResumeAnalyzeView(APIView):
+    permission_classes = [permissions.IsAuthenticated, IsStudentUser]
+
+    def post(self, request):
+        profile = get_student_profile(request.user)
+        if not profile:
+            return Response({'error': 'Student profile not found.'}, status=status.HTTP_404_NOT_FOUND)
+
+        force_raw = request.data.get('force', False) if isinstance(request.data, dict) else False
+        force = str(force_raw).lower() in ('true', '1', 'yes') if isinstance(force_raw, str) else bool(force_raw)
+
+        doc = StudentDocument.objects.filter(student=profile).first()
+        try:
+            pdf_bytes, file_name = read_student_resume_bytes(doc)
+        except SmartResumeError as exc:
+            return Response({'error': exc.message}, status=exc.status_code)
+
+        resume_hash = compute_resume_hash(pdf_bytes)
+        configured_model = (getattr(settings, 'GEMINI_MODEL', '') or os.getenv('GEMINI_MODEL', '')).strip()
+
+        try:
+            with transaction.atomic():
+                locked_profile = StudentProfile.objects.select_for_update().get(pk=profile.pk)
+                stale_cutoff = timezone.now() - timedelta(seconds=STALE_PENDING_ANALYSIS_SECONDS)
+                ResumeAnalysis.objects.filter(
+                    student=locked_profile,
+                    status=ResumeAnalysis.Status.PENDING,
+                    created_at__lt=stale_cutoff,
+                ).update(
+                    status=ResumeAnalysis.Status.FAILED,
+                    error_message='Previous analysis request expired before completion.',
+                )
+
+                active_pending = ResumeAnalysis.objects.filter(
+                    student=locked_profile,
+                    resume_hash=resume_hash,
+                    status=ResumeAnalysis.Status.PENDING,
+                ).exists()
+                if active_pending:
+                    return Response(
+                        {'error': 'An analysis for this resume is already in progress. Please wait a moment.'},
+                        status=status.HTTP_409_CONFLICT,
+                    )
+
+                if not force:
+                    cached = ResumeAnalysis.objects.filter(
+                        student=locked_profile,
+                        resume_hash=resume_hash,
+                        status=ResumeAnalysis.Status.COMPLETED,
+                    ).first()
+                    if cached:
+                        return Response({
+                            'cached': True,
+                            'is_outdated': False,
+                            'message': 'Existing analysis reused because your uploaded resume has not changed.',
+                            'analysis': ResumeAnalysisSerializer(cached).data,
+                        }, status=status.HTTP_200_OK)
+
+                analysis = ResumeAnalysis.objects.create(
+                    student=locked_profile,
+                    document=doc,
+                    resume_file_name=file_name,
+                    resume_hash=resume_hash,
+                    resume_uploaded_at=doc.uploaded_at,
+                    status=ResumeAnalysis.Status.PENDING,
+                    model_name=configured_model,
+                )
+        except IntegrityError:
+            return Response(
+                {'error': 'An analysis for this resume is already in progress. Please wait a moment.'},
+                status=status.HTTP_409_CONFLICT,
+            )
+
+        try:
+            raw_text = extract_text_from_pdf(pdf_bytes)
+            sanitized_text = sanitize_resume_text(raw_text)
+            scored_data, model_name = analyze_resume_with_gemini(sanitized_text)
+
+            analysis.overall_score = scored_data['overall_score']
+            analysis.category_scores = scored_data['category_scores']
+            analysis.extracted_data = scored_data['extracted_data']
+            analysis.strengths = scored_data['strengths']
+            analysis.weaknesses = scored_data['weaknesses']
+            analysis.improvement_suggestions = scored_data['improvement_suggestions']
+            analysis.is_fresher = scored_data['is_fresher']
+            analysis.model_name = model_name
+            analysis.status = ResumeAnalysis.Status.COMPLETED
+            analysis.error_message = ''
+            analysis.save()
+
+            logger.info(
+                'Smart Resume Score completed analysis_id=%s student_id=%s score=%s',
+                analysis.id,
+                profile.id,
+                analysis.overall_score,
+            )
+
+            return Response({
+                'cached': False,
+                'is_outdated': False,
+                'message': 'Resume analysed successfully.',
+                'analysis': ResumeAnalysisSerializer(analysis).data,
+            }, status=status.HTTP_201_CREATED)
+
+        except SmartResumeError as exc:
+            analysis.status = ResumeAnalysis.Status.FAILED
+            analysis.error_message = exc.message[:500]
+            analysis.save(update_fields=['status', 'error_message', 'updated_at'])
+            logger.warning(
+                'Smart Resume Score failed analysis_id=%s student_id=%s status=%s',
+                analysis.id,
+                profile.id,
+                exc.status_code,
+            )
+            return Response({'error': exc.message}, status=exc.status_code)
+
+        except Exception:
+            analysis.status = ResumeAnalysis.Status.FAILED
+            analysis.error_message = 'Unexpected error during resume analysis.'
+            analysis.save(update_fields=['status', 'error_message', 'updated_at'])
+            logger.exception('Unexpected Smart Resume Score error analysis_id=%s student_id=%s', analysis.id, profile.id)
+            return Response(
+                {'error': 'Unable to complete resume analysis right now. Please try again later.'},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
 

@@ -12,7 +12,10 @@ from .views import (
     DigiLockerFetchView,
     StudentProfileCompletionView,
     StudentResumeView,
-    StudentResumeDownloadView
+    StudentResumeDownloadView,
+    StudentResumeAnalyzeView,
+    StudentResumeScoreLatestView,
+    StudentResumeScoreHistoryView
 )
 
 urlpatterns = [
@@ -29,5 +32,8 @@ urlpatterns = [
     path('profile-completion/', StudentProfileCompletionView.as_view(), name='student-profile-completion'),
     path('resume/', StudentResumeView.as_view(), name='student-resume'),
     path('resume/download/', StudentResumeDownloadView.as_view(), name='student-resume-download'),
+    path('resume/analyze/', StudentResumeAnalyzeView.as_view(), name='student-resume-analyze'),
+    path('resume/score/', StudentResumeScoreLatestView.as_view(), name='student-resume-score-latest'),
+    path('resume/score/history/', StudentResumeScoreHistoryView.as_view(), name='student-resume-score-history'),
 ]
 

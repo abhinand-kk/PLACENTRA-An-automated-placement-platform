@@ -352,3 +352,8 @@ elif RESEND_API_KEY and EMAIL_BACKEND_TYPE != 'smtp':
 else:
     EMAIL_BACKEND = os.getenv('EMAIL_BACKEND', 'django.core.mail.backends.smtp.EmailBackend')
     DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL') or EMAIL_HOST_USER or 'PLACENTRA <onboarding@resend.dev>'
+
+# Google Gemini API Configuration (Smart Resume Score)
+GEMINI_API_KEY = os.getenv('GEMINI_API_KEY', '').strip()
+GEMINI_MODEL = os.getenv('GEMINI_MODEL', '').strip()
+GEMINI_TIMEOUT_MS = int(os.getenv('GEMINI_TIMEOUT_MS', '30000'))

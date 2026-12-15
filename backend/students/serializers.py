@@ -5,8 +5,10 @@ from .models import (
     StudentCurrentEducation,
     StudentPreviousEducation,
     StudentExperience,
-    StudentDocument
+    StudentDocument,
+    ResumeAnalysis
 )
+from .resume_scorer import ANALYSIS_DISCLAIMER
 from master_data.serializers import ProgramSerializer, BranchSerializer, QualificationTypeSerializer, EmploymentTypeSerializer
 
 
@@ -232,3 +234,32 @@ class StudentProfileSerializer(serializers.ModelSerializer):
         if request is not None:
             return request.build_absolute_uri(url)
         return url
+
+
+class ResumeAnalysisSerializer(serializers.ModelSerializer):
+    disclaimer = serializers.SerializerMethodField()
+
+    class Meta:
+        model = ResumeAnalysis
+        fields = (
+            'id',
+            'resume_file_name',
+            'resume_hash',
+            'resume_uploaded_at',
+            'overall_score',
+            'category_scores',
+            'extracted_data',
+            'strengths',
+            'weaknesses',
+            'improvement_suggestions',
+            'is_fresher',
+            'status',
+            'model_name',
+            'disclaimer',
+            'created_at',
+            'updated_at',
+        )
+        read_only_fields = fields
+
+    def get_disclaimer(self, obj):
+        return ANALYSIS_DISCLAIMER

@@ -1,4 +1,5 @@
 from django.db import models
+from django.db.models import Q
 from django.conf import settings
 from institutions.models import Institution
 from master_data.models import Program, Branch, QualificationType, EmploymentType
@@ -130,3 +131,56 @@ class StudentDocument(models.Model):
 
     def __str__(self):
         return f"Documents - {self.student}"
+
+
+class ResumeAnalysis(models.Model):
+    class Status(models.TextChoices):
+        PENDING = 'pending', 'Pending'
+        COMPLETED = 'completed', 'Completed'
+        FAILED = 'failed', 'Failed'
+
+    student = models.ForeignKey(
+        StudentProfile,
+        on_delete=models.CASCADE,
+        related_name='resume_analyses'
+    )
+    document = models.ForeignKey(
+        StudentDocument,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='analyses'
+    )
+    resume_file_name = models.CharField(max_length=255)
+    resume_hash = models.CharField(max_length=64, db_index=True)
+    resume_uploaded_at = models.DateTimeField(null=True, blank=True)
+    overall_score = models.PositiveSmallIntegerField(default=0)
+    category_scores = models.JSONField(default=dict)
+    extracted_data = models.JSONField(default=dict)
+    strengths = models.JSONField(default=list)
+    weaknesses = models.JSONField(default=list)
+    improvement_suggestions = models.JSONField(default=list)
+    is_fresher = models.BooleanField(default=False)
+    status = models.CharField(
+        max_length=20,
+        choices=Status.choices,
+        default=Status.PENDING,
+        db_index=True
+    )
+    error_message = models.TextField(blank=True)
+    model_name = models.CharField(max_length=100, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        constraints = [
+            models.UniqueConstraint(
+                fields=['student', 'resume_hash'],
+                condition=Q(status='pending'),
+                name='uniq_pending_resume_analysis_per_version',
+            )
+        ]
+
+    def __str__(self):
+        return f"ResumeAnalysis ({self.overall_score}/100, {self.status}) - {self.student}"

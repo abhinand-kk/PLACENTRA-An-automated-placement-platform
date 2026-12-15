@@ -30,6 +30,7 @@ import { useAuth } from '../../context/AuthContext';
 import api from '../../services/api';
 import ChangePasswordCard from '../common/ChangePasswordCard';
 import StudentResume from './StudentResume';
+import SmartResumeScore from './SmartResumeScore';
 import ExperienceSkillsSelector from '../common/ExperienceSkillsSelector';
 import DatePicker from '../common/DatePicker';
 import DemoModeBanner from '../common/DemoModeBanner';
@@ -812,6 +813,7 @@ export default function StudentDashboard({ initialTab = 'dashboard' }) {
         {/* Dynamic Body Content */}
         <div className="dashboard-body-container spotlight-body">
           {activeTab === 'dashboard' && (
+            <>
             <div className="spotlight-workspace-grid">
               {/* Left 7 Cols: Recent Job Recommendations */}
               <div className="dashboard-card-panel spotlight-jobs-panel">
@@ -980,6 +982,12 @@ export default function StudentDashboard({ initialTab = 'dashboard' }) {
                 </div>
               </div>
             </div>
+
+            <SmartResumeScore
+              isDemoMode={isDemoMode}
+              onGoToProfileEdit={() => navigate(isDemoMode ? '/student/profile/edit?demo=panel' : '/student/profile/edit')}
+            />
+            </>
           )}
 
           {/* Profile Tab */}
