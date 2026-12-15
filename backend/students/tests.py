@@ -423,3 +423,230 @@ class StudentExperienceAPITests(TestCase):
         self.assertEqual(len(experiences), 1)
         self.assertEqual(experiences[0]['company_name'], 'Digital Solutions')
         self.assertEqual(experiences[0]['skills'], ['React', 'Next.js', 'Tailwind CSS'])
+
+
+class ATSResumeGeneratorTests(TestCase):
+    """Tests ATS-friendly resume builder API and single-column PDF generation."""
+
+    def setUp(self):
+        self.client = APIClient()
+        self.institution = Institution.objects.create(
+            institution_name='Amal Jyothi College of Engineering (Autonomous), Kanjirappally',
+            affiliated_university='APJ Abdul Kalam Technological University',
+            address='Koovappally',
+            district='Kottayam',
+            state='Kerala',
+            pincode='686518',
+            placement_email='placement@ajce.in',
+            placement_phone='9876543210'
+        )
+        self.program = Program.objects.create(name='Master of Computer Applications (MCA)')
+        self.branch = Branch.objects.create(name='Computer Applications', program=self.program)
+        self.emp_type = EmploymentType.objects.create(name='Internship')
+
+        self.user = User.objects.create_user(
+            email='ats_student@mca.ajce.in',
+            password='Password123!',
+            role=User.Role.STUDENT
+        )
+        self.profile = StudentProfile.objects.create(
+            user=self.user,
+            institution=self.institution,
+            register_number='AJC25MCA-2002',
+            first_name='Abhinand',
+            last_name='K K',
+            gender='Male',
+            date_of_birth=datetime.date(2004, 6, 1),
+            blood_group='B-',
+            profile_completion=95
+        )
+        from students.models import StudentContact, StudentCurrentEducation, StudentPreviousEducation
+        from master_data.models import QualificationType
+        StudentContact.objects.create(
+            student=self.profile,
+            primary_email='kkabhinand05@gmail.com',
+            personal_email='kkabhinand05@gmail.com',
+            mobile_number='+91 6235407730',
+            country='India',
+            state='Kerala',
+            district='Wayanad',
+            city='Wayanad',
+            pincode='673121',
+            permanent_address='Wayanad, Kerala'
+        )
+        StudentCurrentEducation.objects.create(
+            student=self.profile,
+            program=self.program,
+            branch=self.branch,
+            field_of_study='Computer Applications',
+            start_date=datetime.date(2025, 8, 1),
+            end_date=datetime.date(2027, 6, 30),
+            batch='2025-2027',
+            semester='4',
+            cgpa='8.86',
+            active_backlogs=0
+        )
+        qtype = QualificationType.objects.create(name='Bachelor of Computer Applications (BCA)')
+        StudentPreviousEducation.objects.create(
+            student=self.profile,
+            qualification_type=qtype,
+            institution_name='Maharaja Institute of Technology Mysore',
+            board_or_university='University of Mysore',
+            year_of_passing=2025,
+            percentage='86.00'
+        )
+
+    def test_fresher_ats_pdf_excludes_bio_data_clutter(self):
+        """Fresh accounts generate clean ATS PDF without Blood Group or Verification Documents."""
+        import io
+        import pdfplumber
+
+        self.client.force_authenticate(user=self.user)
+        res = self.client.get('/api/v1/students/resume/download/')
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertEqual(res['Content-Type'], 'application/pdf')
+        self.assertTrue(res.content.startswith(b'%PDF'))
+
+        with pdfplumber.open(io.BytesIO(res.content)) as pdf:
+            text = "\n".join(page.extract_text() or "" for page in pdf.pages)
+
+        self.assertIn('ABHINAND K K', text)
+        self.assertIn('PROFESSIONAL SUMMARY', text)
+        self.assertIn('EDUCATION', text)
+        self.assertIn('APJ Abdul Kalam Technological University', text)
+        self.assertNotIn('Blood Group', text)
+        self.assertNotIn('Completion Status', text)
+        self.assertNotIn('VERIFICATION DOCUMENTS STATUS', text)
+
+    def test_resume_builder_update_and_ats_pdf_roundtrip(self):
+        """Updating ATS builder sections reflects cleanly in both /resume/ and /resume/download/."""
+        import io
+        import pdfplumber
+
+        StudentExperience.objects.create(
+            student=self.profile,
+            company_name='M Squared Software & Services Pvt. Ltd.',
+            designation='Web Developer Intern',
+            employment_type=self.emp_type,
+            location='Kochi',
+            start_date=datetime.date(2026, 6, 1),
+            end_date=datetime.date(2026, 6, 30),
+            description='Designed and hand-coded websites from scratch using HTML, CSS, and JavaScript.',
+            skills=['HTML', 'CSS', 'JavaScript']
+        )
+
+        self.client.force_authenticate(user=self.user)
+        payload = {
+            'linkedin_url': 'https://www.linkedin.com/in/abhinandkk-mca',
+            'github_url': 'https://github.com/abhinand-kk',
+            'professional_summary': 'MCA candidate with Python, Django REST Framework, React, and R&D experience.',
+            'technical_skills': [
+                {'category': 'Programming Languages', 'items': ['Python', 'SQL', 'JavaScript']},
+                {'category': 'Web Technologies', 'items': ['Django', 'React', 'PostgreSQL']},
+            ],
+            'projects': [
+                {
+                    'title': 'PLACENTRA – Campus Placement Platform',
+                    'tech_stack': 'Python, Django, React, PostgreSQL',
+                    'bullets': [
+                        'Built role-based workflows with JWT & REST APIs.',
+                        'Deployed frontend on Vercel and backend on Render.',
+                    ],
+                }
+            ],
+            'certifications_achievements': [
+                'NPTEL Certificates – Machine Learning; Blockchain',
+                'First Prize – ASTHRA 11.0 National Level Tech Fest',
+            ],
+        }
+        put_res = self.client.put('/api/v1/students/resume/builder/', payload, format='json')
+        self.assertEqual(put_res.status_code, status.HTTP_200_OK)
+
+        resume_res = self.client.get('/api/v1/students/resume/')
+        self.assertEqual(resume_res.status_code, status.HTTP_200_OK)
+        self.assertIn('profile', resume_res.data)
+        self.assertIn('ats_resume', resume_res.data)
+        self.assertEqual(resume_res.data['ats_resume']['linkedin_url'], 'https://www.linkedin.com/in/abhinandkk-mca')
+
+        pdf_res = self.client.get('/api/v1/students/resume/download/')
+        self.assertEqual(pdf_res.status_code, status.HTTP_200_OK)
+        with pdfplumber.open(io.BytesIO(pdf_res.content)) as pdf:
+            text = "\n".join(page.extract_text() or "" for page in pdf.pages)
+
+        self.assertIn('linkedin.com/in/abhinandkk-mca', text)
+        self.assertIn('github.com/abhinand-kk', text)
+        self.assertIn('TECHNICAL SKILLS', text)
+        self.assertIn('Programming Languages: Python, SQL, JavaScript', text)
+        self.assertIn('EXPERIENCE', text)
+        self.assertIn('Web Developer Intern (Internship) | M Squared Software & Services Pvt. Ltd.', text)
+        self.assertIn('Technologies & Skills: HTML, CSS, JavaScript', text)
+        self.assertIn('Field of Study: Computer Applications | Semester 4 | Active Backlogs: 0', text)
+        self.assertIn('PROJECTS', text)
+        self.assertIn('PLACENTRA – Campus Placement Platform', text)
+        self.assertIn('CERTIFICATIONS AND ACHIEVEMENTS', text)
+
+    def test_resume_builder_auth_and_url_validation(self):
+        """Unauthenticated access returns 401 and javascript: URLs are rejected."""
+        res_unauth = self.client.get('/api/v1/students/resume/builder/')
+        self.assertEqual(res_unauth.status_code, status.HTTP_401_UNAUTHORIZED)
+
+        self.client.force_authenticate(user=self.user)
+        res_bad = self.client.put(
+            '/api/v1/students/resume/builder/',
+            {'linkedin_url': 'javascript:alert(1)'},
+            format='json',
+        )
+        self.assertEqual(res_bad.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_scanned_extract_exposed_on_resume_view(self):
+        """Latest completed ResumeAnalysis extracted skills and projects are exposed for import."""
+        from students.models import ResumeAnalysis
+        ResumeAnalysis.objects.create(
+            student=self.profile,
+            resume_file_name='uploaded.pdf',
+            resume_hash='a' * 64,
+            overall_score=82,
+            status=ResumeAnalysis.Status.COMPLETED,
+            extracted_data={
+                'skills': ['Python', 'Django', 'React'],
+                'projects': [{'title': 'Smart Tracker', 'technologies': ['Python'], 'description': 'Built CLI tracker.'}],
+                'education': [],
+                'experience': [],
+            },
+        )
+        self.client.force_authenticate(user=self.user)
+        res = self.client.get('/api/v1/students/resume/')
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertTrue(res.data['scanned_extract']['available'])
+        self.assertEqual(res.data['scanned_extract']['skills'], ['Python', 'Django', 'React'])
+        self.assertEqual(res.data['scanned_extract']['projects'][0]['title'], 'Smart Tracker')
+
+    def test_resume_builder_ai_draft_endpoint_and_auth(self):
+        """AI draft endpoint enforces auth, forwards sanitized facts, and returns validated draft without auto-saving."""
+        from unittest.mock import patch
+        from students.models import StudentResumeProfile
+
+        unauth = self.client.post('/api/v1/students/resume/builder/ai-draft/', {}, format='json')
+        self.assertEqual(unauth.status_code, status.HTTP_401_UNAUTHORIZED)
+
+        self.client.force_authenticate(user=self.user)
+        mocked_draft = (
+            {
+                'professional_summary': 'MCA candidate with Python and Django REST API experience.',
+                'technical_skills': [{'category': 'Languages', 'items': ['Python', 'SQL']}],
+                'projects': [{'title': 'PLACENTRA', 'tech_stack': 'Django, React', 'bullets': ['Built placement workflows.']}],
+            },
+            'gemini-2.5-flash',
+        )
+        with patch('students.views.draft_ats_resume_sections_with_gemini', return_value=mocked_draft) as mocked_fn:
+            res = self.client.post(
+                '/api/v1/students/resume/builder/ai-draft/',
+                {'professional_summary': 'rough note', 'projects': [{'title': 'PLACENTRA'}]},
+                format='json',
+            )
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertEqual(res.data['professional_summary'], 'MCA candidate with Python and Django REST API experience.')
+        self.assertEqual(res.data['model_name'], 'gemini-2.5-flash')
+        mocked_fn.assert_called_once()
+        # Draft endpoint must NOT overwrite DB until student saves
+        self.assertFalse(StudentResumeProfile.objects.filter(student=self.profile).exists())

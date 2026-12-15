@@ -20,7 +20,8 @@ from .models import (
     StudentPreviousEducation,
     StudentExperience,
     StudentDocument,
-    ResumeAnalysis
+    ResumeAnalysis,
+    StudentResumeProfile
 )
 from .serializers import (
     StudentProfileSerializer,
@@ -29,13 +30,15 @@ from .serializers import (
     StudentPreviousEducationSerializer,
     StudentExperienceSerializer,
     StudentDocumentSerializer,
-    ResumeAnalysisSerializer
+    ResumeAnalysisSerializer,
+    StudentResumeProfileSerializer
 )
 from .resume_scorer import (
     ANALYSIS_DISCLAIMER,
     SmartResumeError,
     analyze_resume_with_gemini,
     compute_resume_hash,
+    draft_ats_resume_sections_with_gemini,
     extract_text_from_pdf,
     read_student_resume_bytes,
     sanitize_resume_text,
@@ -565,6 +568,37 @@ class StudentResumeView(APIView):
             })
 
         profile_data = StudentProfileSerializer(profile).data
+        resume_profile_obj = getattr(profile, 'resume_profile', None)
+        if resume_profile_obj:
+            ats_resume_data = StudentResumeProfileSerializer(resume_profile_obj).data
+        else:
+            ats_resume_data = {
+                'linkedin_url': '',
+                'github_url': '',
+                'portfolio_url': '',
+                'professional_summary': '',
+                'technical_skills': [],
+                'projects': [],
+                'certifications_achievements': [],
+            }
+
+        latest_completed_analysis = (
+            ResumeAnalysis.objects.filter(
+                student=profile,
+                status=ResumeAnalysis.Status.COMPLETED,
+            )
+            .order_by('-created_at')
+            .first()
+        )
+        scanned_extract = {'available': False, 'skills': [], 'projects': []}
+        if latest_completed_analysis and isinstance(latest_completed_analysis.extracted_data, dict):
+            ext = latest_completed_analysis.extracted_data
+            scanned_extract = {
+                'available': True,
+                'analyzed_at': latest_completed_analysis.created_at,
+                'skills': list(ext.get('skills') or []),
+                'projects': list(ext.get('projects') or []),
+            }
 
         return Response({
             'profile': profile_data,
@@ -573,9 +607,122 @@ class StudentResumeView(APIView):
             'previous_educations': prev_edu_data,
             'experiences': exp_data,
             'documents': doc_data,
+            'ats_resume': ats_resume_data,
+            'scanned_extract': scanned_extract,
             'completion_percentage': completion_score,
             'missing_sections': missing_sections
         }, status=status.HTTP_200_OK)
+
+
+class StudentResumeBuilderView(APIView):
+    """Retrieve or update editable ATS resume sections for the authenticated student."""
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        profile = get_student_profile(request.user)
+        if not profile:
+            return Response({'error': 'Student profile not found.'}, status=status.HTTP_404_NOT_FOUND)
+        resume_profile = getattr(profile, 'resume_profile', None)
+        if not resume_profile:
+            return Response({
+                'linkedin_url': '',
+                'github_url': '',
+                'portfolio_url': '',
+                'professional_summary': '',
+                'technical_skills': [],
+                'projects': [],
+                'certifications_achievements': [],
+            }, status=status.HTTP_200_OK)
+        return Response(StudentResumeProfileSerializer(resume_profile).data, status=status.HTTP_200_OK)
+
+    def put(self, request):
+        profile = get_student_profile(request.user)
+        if not profile:
+            return Response({'error': 'Student profile not found.'}, status=status.HTTP_404_NOT_FOUND)
+        resume_profile, _ = StudentResumeProfile.objects.get_or_create(student=profile)
+        serializer = StudentResumeProfileSerializer(resume_profile, data=request.data, partial=True)
+        if serializer.is_valid():
+            serializer.save()
+            return Response(serializer.data, status=status.HTTP_200_OK)
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+
+class StudentResumeBuilderAIDraftView(APIView):
+    """Generate a student-reviewed AI draft for ATS sections using verified student records."""
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request):
+        profile = get_student_profile(request.user)
+        if not profile:
+            return Response({'error': 'Student profile not found.'}, status=status.HTTP_404_NOT_FOUND)
+
+        current_edu = getattr(profile, 'current_education', None)
+        edu_fact = None
+        if current_edu:
+            edu_fact = {
+                'program': current_edu.program.name if current_edu.program else '',
+                'branch': current_edu.branch.name if current_edu.branch else '',
+                'field_of_study': current_edu.field_of_study,
+                'batch': current_edu.batch,
+                'semester': current_edu.semester,
+                'cgpa': str(current_edu.cgpa),
+                'active_backlogs': current_edu.active_backlogs,
+                'institution': profile.institution.institution_name if profile.institution else '',
+            }
+
+        prev_facts = [
+            {
+                'qualification': p.qualification_type.name if p.qualification_type else '',
+                'institution': p.institution_name,
+                'year': p.year_of_passing,
+                'percentage': str(p.percentage),
+            }
+            for p in profile.previous_educations.all()
+        ]
+
+        exp_facts = [
+            {
+                'designation': e.designation,
+                'company': e.company_name,
+                'type': e.employment_type.name if e.employment_type else '',
+                'location': e.location,
+                'description': e.description,
+                'skills': list(e.skills or []),
+            }
+            for e in profile.experiences.all()
+        ]
+
+        latest_analysis = (
+            ResumeAnalysis.objects.filter(
+                student=profile,
+                status=ResumeAnalysis.Status.COMPLETED,
+            )
+            .order_by('-created_at')
+            .first()
+        )
+        scanned_facts = {}
+        if latest_analysis and isinstance(latest_analysis.extracted_data, dict):
+            scanned_facts = {
+                'skills': list(latest_analysis.extracted_data.get('skills') or []),
+                'projects': list(latest_analysis.extracted_data.get('projects') or []),
+            }
+
+        req_data = request.data if isinstance(request.data, dict) else {}
+        facts_payload = {
+            'current_education': edu_fact,
+            'previous_educations': prev_facts,
+            'experiences': exp_facts,
+            'scanned_resume_extract': scanned_facts,
+            'candidate_draft_summary': str(req_data.get('professional_summary') or '')[:1000],
+            'candidate_draft_skills': req_data.get('technical_skills') if isinstance(req_data.get('technical_skills'), list) else [],
+            'candidate_draft_projects': req_data.get('projects') if isinstance(req_data.get('projects'), list) else [],
+        }
+
+        try:
+            draft_output, model_name = draft_ats_resume_sections_with_gemini(facts_payload)
+            return Response({**draft_output, 'model_name': model_name}, status=status.HTTP_200_OK)
+        except SmartResumeError as exc:
+            return Response({'error': exc.message}, status=exc.status_code)
 
 
 class StudentResumeDownloadView(APIView):

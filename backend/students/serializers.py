@@ -6,7 +6,8 @@ from .models import (
     StudentPreviousEducation,
     StudentExperience,
     StudentDocument,
-    ResumeAnalysis
+    ResumeAnalysis,
+    StudentResumeProfile
 )
 from .resume_scorer import ANALYSIS_DISCLAIMER
 from master_data.serializers import ProgramSerializer, BranchSerializer, QualificationTypeSerializer, EmploymentTypeSerializer
@@ -263,3 +264,119 @@ class ResumeAnalysisSerializer(serializers.ModelSerializer):
 
     def get_disclaimer(self, obj):
         return ANALYSIS_DISCLAIMER
+
+
+class StudentResumeProfileSerializer(serializers.ModelSerializer):
+    """Validates and normalizes editable ATS resume builder sections."""
+    linkedin_url = serializers.CharField(max_length=255, required=False, allow_blank=True)
+    github_url = serializers.CharField(max_length=255, required=False, allow_blank=True)
+    portfolio_url = serializers.CharField(max_length=255, required=False, allow_blank=True)
+    professional_summary = serializers.CharField(required=False, allow_blank=True)
+    technical_skills = serializers.ListField(required=False, default=list)
+    projects = serializers.ListField(required=False, default=list)
+    certifications_achievements = serializers.ListField(
+        child=serializers.CharField(max_length=500, allow_blank=True),
+        required=False,
+        default=list,
+    )
+
+    class Meta:
+        model = StudentResumeProfile
+        fields = (
+            'id',
+            'student',
+            'linkedin_url',
+            'github_url',
+            'portfolio_url',
+            'professional_summary',
+            'technical_skills',
+            'projects',
+            'certifications_achievements',
+            'created_at',
+            'updated_at',
+        )
+        read_only_fields = ('id', 'student', 'created_at', 'updated_at')
+
+    @staticmethod
+    def _clean_profile_link(value):
+        cleaned = (value or '').strip()
+        if not cleaned:
+            return ''
+        lower = cleaned.lower()
+        if lower.startswith(('javascript:', 'data:', 'vbscript:')):
+            raise serializers.ValidationError("Please enter a valid profile URL.")
+        return cleaned
+
+    def validate_linkedin_url(self, value):
+        return self._clean_profile_link(value)
+
+    def validate_github_url(self, value):
+        return self._clean_profile_link(value)
+
+    def validate_portfolio_url(self, value):
+        return self._clean_profile_link(value)
+
+    def validate_professional_summary(self, value):
+        cleaned = (value or '').strip()
+        if len(cleaned) > 2000:
+            raise serializers.ValidationError("Professional summary must be 2000 characters or fewer.")
+        return cleaned
+
+    def validate_technical_skills(self, value):
+        if not isinstance(value, list):
+            raise serializers.ValidationError("Technical skills must be a list of categories.")
+        normalized = []
+        for entry in value:
+            if not isinstance(entry, dict):
+                continue
+            category = str(entry.get('category') or '').strip()
+            raw_items = entry.get('items', [])
+            if isinstance(raw_items, str):
+                items_list = [part.strip() for part in raw_items.split(',') if part.strip()]
+            elif isinstance(raw_items, list):
+                items_list = [str(part).strip() for part in raw_items if str(part).strip()]
+            else:
+                items_list = []
+            if not items_list:
+                continue
+            normalized.append({
+                'category': category or 'Technical Skills',
+                'items': items_list[:30],
+            })
+        return normalized
+
+    def validate_projects(self, value):
+        if not isinstance(value, list):
+            raise serializers.ValidationError("Projects must be a list of project entries.")
+        normalized = []
+        for entry in value:
+            if not isinstance(entry, dict):
+                continue
+            title = str(entry.get('title') or '').strip()
+            tech_stack = str(entry.get('tech_stack') or '').strip()
+            raw_bullets = entry.get('bullets')
+            if isinstance(raw_bullets, list):
+                bullets = [str(line).strip().lstrip('•-* ').strip() for line in raw_bullets if str(line).strip()]
+            elif isinstance(raw_bullets, str):
+                bullets = [line.strip().lstrip('•-* ').strip() for line in raw_bullets.splitlines() if line.strip()]
+            else:
+                desc = str(entry.get('description') or '').strip()
+                bullets = [line.strip().lstrip('•-* ').strip() for line in desc.splitlines() if line.strip()]
+            if not title:
+                continue
+            normalized.append({
+                'title': title[:220],
+                'tech_stack': tech_stack[:250],
+                'bullets': bullets[:10],
+            })
+        return normalized
+
+    def validate_certifications_achievements(self, value):
+        if not isinstance(value, list):
+            raise serializers.ValidationError("Certifications and achievements must be a list of strings.")
+        cleaned = []
+        for item in value:
+            text = str(item or '').strip().lstrip('•-* ').strip()
+            if text:
+                cleaned.append(text[:500])
+        return cleaned[:25]

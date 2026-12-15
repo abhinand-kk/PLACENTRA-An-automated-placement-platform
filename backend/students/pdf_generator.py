@@ -1,18 +1,144 @@
+import datetime
 import io
-import os
-from reportlab.lib.pagesizes import letter, A4
+import re
+from xml.sax.saxutils import escape
+from reportlab.lib.pagesizes import A4
 from reportlab.lib import colors
 from reportlab.platypus import (
-    SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, Image, HRFlowable, KeepTogether
+    SimpleDocTemplate, Paragraph, Spacer, HRFlowable, KeepTogether
 )
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
-from reportlab.lib.units import inch
+
+
+def _esc(value):
+    """Escape XML special characters before embedding text in ReportLab Paragraphs."""
+    return escape(("" if value is None else str(value)).strip())
+
+
+def _clean_link_display(url):
+    """Strip URL scheme and trailing slashes for compact ATS header links."""
+    text = str(url or "").strip()
+    text = re.sub(r'^https?://(www\.)?', '', text, flags=re.IGNORECASE)
+    return text.rstrip('/')
+
+
+def _format_month_year(date_val):
+    """Format a date/YYYY-MM-DD value as 'Mon YYYY' (e.g. 'Jun 2026')."""
+    if not date_val:
+        return "Present"
+    if hasattr(date_val, 'strftime'):
+        return date_val.strftime('%b %Y')
+    raw = str(date_val).strip()
+    if len(raw) >= 7:
+        try:
+            parsed = datetime.date.fromisoformat(raw[:10])
+            return parsed.strftime('%b %Y')
+        except ValueError:
+            pass
+    return raw
+
+
+def _split_description_bullets(text):
+    """Turn multiline or multi-sentence text into clean ATS bullet strings."""
+    raw = str(text or "").strip()
+    if not raw:
+        return []
+    lines = [line.strip().replace('\r', '') for line in raw.splitlines()]
+    lines = [re.sub(r'^[•\-*]\s*', '', line).strip() for line in lines if line.strip()]
+    if len(lines) > 1:
+        return lines
+    sentences = re.split(r'(?<=[.!?])\s+(?=[A-Z0-9])', lines[0])
+    return [s.strip() for s in sentences if s.strip()]
+
+
+def build_resolved_skills_groups(resume_profile, experiences):
+    """Return categorized skills from resume_profile or fall back cleanly to experience skills."""
+    if resume_profile and isinstance(resume_profile.technical_skills, list) and resume_profile.technical_skills:
+        cleaned = []
+        for entry in resume_profile.technical_skills:
+            if not isinstance(entry, dict):
+                continue
+            cat = str(entry.get('category') or 'Technical Skills').strip()
+            items = [str(item).strip() for item in (entry.get('items') or []) if str(item).strip()]
+            if items:
+                cleaned.append({'category': cat, 'items': items})
+        if cleaned:
+            return cleaned
+
+    deduped = []
+    seen = set()
+    for exp in experiences:
+        for skill in (getattr(exp, 'skills', None) or []):
+            s = str(skill or '').strip()
+            if s and s.lower() not in seen:
+                seen.add(s.lower())
+                deduped.append(s)
+    if deduped:
+        return [{'category': 'Technical Skills', 'items': deduped}]
+    return []
+
+
+def build_default_summary(profile, current_edu, experiences, skills_groups):
+    """Build a rich, strictly factual summary from verified student DB records."""
+    parts = []
+    flat_skills = []
+    for grp in skills_groups:
+        flat_skills.extend(grp.get('items', []))
+    top_skills = flat_skills[:6]
+
+    if current_edu:
+        prog_name = current_edu.program.name if current_edu.program else ""
+        branch_name = current_edu.branch.name if current_edu.branch else ""
+        field_name = getattr(current_edu, 'field_of_study', '') or ''
+        inst_obj = getattr(profile, 'institution', None)
+        inst_name = inst_obj.institution_name if inst_obj else ""
+
+        degree_label = prog_name or "Graduate"
+        if branch_name and branch_name.lower() not in degree_label.lower():
+            degree_label = f"{degree_label} ({branch_name})"
+
+        qual_bits = []
+        if current_edu.batch:
+            qual_bits.append(f"{current_edu.batch} batch")
+        if current_edu.cgpa is not None:
+            qual_bits.append(f"CGPA {current_edu.cgpa}")
+        if getattr(current_edu, 'active_backlogs', None) == 0:
+            qual_bits.append("zero active backlogs")
+
+        sentence = f"{degree_label} candidate"
+        if inst_name:
+            sentence += f" at {inst_name}"
+        if qual_bits:
+            sentence += f" ({', '.join(qual_bits)})"
+        if top_skills:
+            sentence += f" with practical experience in {', '.join(top_skills)}"
+        elif field_name:
+            sentence += f" focused on {field_name}"
+        sentence += "."
+        parts.append(sentence)
+
+    if experiences:
+        roles_list = []
+        for exp in experiences[:2]:
+            role_txt = f"{exp.designation} at {exp.company_name}"
+            roles_list.append(role_txt)
+        parts.append(
+            f"Completed hands-on industry experience including {'; '.join(roles_list)}, contributing to structured implementation, testing, and collaborative project delivery."
+        )
+    elif current_edu:
+        parts.append(
+            "Equipped with strong academic problem-solving fundamentals and seeking campus placement opportunities to contribute effectively to engineering and software delivery teams."
+        )
+
+    return " ".join(parts).strip()
+
 
 class StudentResumePDFGenerator:
     """
-    Generates a professional A4 PDF Resume for a PLACENTRA student profile.
-    Strictly consumes real Django database model instances.
+    Generates a clean, well-proportioned single-column ATS-friendly A4 PDF Resume
+    for a PLACENTRA student. Strictly consumes real Django DB records.
     """
+
     def __init__(self, student_profile):
         self.profile = student_profile
 
@@ -21,291 +147,268 @@ class StudentResumePDFGenerator:
         doc = SimpleDocTemplate(
             buffer,
             pagesize=A4,
-            leftMargin=36,  # 0.5 inch margins
-            rightMargin=36,
-            topMargin=36,
-            bottomMargin=36
+            leftMargin=34,
+            rightMargin=34,
+            topMargin=26,
+            bottomMargin=26,
         )
 
         styles = getSampleStyleSheet()
-        
-        # Color Palette
-        PRIMARY_COLOR = colors.HexColor('#1E3A8A')    # Navy Deep Blue
-        SECONDARY_COLOR = colors.HexColor('#3B82F6')  # Royal Blue
-        TEXT_DARK = colors.HexColor('#1F2937')        # Dark Slate
-        TEXT_MUTED = colors.HexColor('#4B5563')       # Gray
-        BG_LIGHT = colors.HexColor('#F8FAFC')         # Off-white
+        INK_BLACK = colors.HexColor('#111827')
+        INK_BODY = colors.HexColor('#1F2937')
+        INK_MUTED = colors.HexColor('#374151')
+        RULE_COLOR = colors.HexColor('#111827')
 
-        # Custom Paragraph Styles
         styles.add(ParagraphStyle(
-            name='CandidateName',
+            name='ATSNameHeader',
             fontName='Helvetica-Bold',
-            fontSize=20,
-            leading=24,
-            textColor=PRIMARY_COLOR
+            fontSize=18.5,
+            leading=22,
+            alignment=1,
+            textColor=INK_BLACK,
+            spaceAfter=2,
         ))
-        
         styles.add(ParagraphStyle(
-            name='SubHeaderInfo',
+            name='ATSContactLine',
+            fontName='Helvetica',
+            fontSize=9.3,
+            leading=12.8,
+            alignment=1,
+            textColor=INK_BODY,
+        ))
+        styles.add(ParagraphStyle(
+            name='ATSSectionHeading',
+            fontName='Helvetica-Bold',
+            fontSize=10.6,
+            leading=13.2,
+            textColor=INK_BLACK,
+            spaceBefore=8,
+            spaceAfter=2,
+        ))
+        styles.add(ParagraphStyle(
+            name='ATSSummaryBody',
             fontName='Helvetica',
             fontSize=9.5,
-            leading=13,
-            textColor=TEXT_MUTED
+            leading=12.9,
+            textColor=INK_BODY,
+            spaceAfter=3,
         ))
-
         styles.add(ParagraphStyle(
-            name='SectionHeading',
-            fontName='Helvetica-Bold',
-            fontSize=12,
-            leading=15,
-            textColor=PRIMARY_COLOR,
-            spaceAfter=4
-        ))
-
-        styles.add(ParagraphStyle(
-            name='BodyDark',
+            name='ATSEntryHeader',
             fontName='Helvetica',
-            fontSize=9.5,
-            leading=13,
-            textColor=TEXT_DARK
+            fontSize=9.6,
+            leading=12.8,
+            textColor=INK_BLACK,
+            spaceBefore=2,
+            spaceAfter=1,
         ))
-
         styles.add(ParagraphStyle(
-            name='BodyDarkBold',
-            fontName='Helvetica-Bold',
-            fontSize=9.5,
-            leading=13,
-            textColor=TEXT_DARK
+            name='ATSEntrySubline',
+            fontName='Helvetica-Oblique',
+            fontSize=9.2,
+            leading=12.2,
+            textColor=INK_MUTED,
+            spaceAfter=1.5,
         ))
-
         styles.add(ParagraphStyle(
-            name='TableHead',
-            fontName='Helvetica-Bold',
-            fontSize=9,
-            leading=11,
-            textColor=colors.white,
-            alignment=0
-        ))
-
-        styles.add(ParagraphStyle(
-            name='TableCell',
+            name='ATSEntryMeta',
             fontName='Helvetica',
-            fontSize=8.5,
-            leading=11,
-            textColor=TEXT_DARK
+            fontSize=9.0,
+            leading=12,
+            textColor=INK_MUTED,
+            spaceAfter=2.5,
+        ))
+        styles.add(ParagraphStyle(
+            name='ATSBullet',
+            fontName='Helvetica',
+            fontSize=9.4,
+            leading=12.7,
+            leftIndent=14,
+            firstLineIndent=-9,
+            textColor=INK_BODY,
+            spaceAfter=1.5,
         ))
 
         story = []
 
-        # --- HEADER SECTION ---
-        full_name = f"{self.profile.first_name} {self.profile.middle_name} {self.profile.last_name}".replace("  ", " ").strip()
-        reg_no = self.profile.register_number
-        inst_name = self.profile.institution.institution_name if (self.profile.institution and hasattr(self.profile.institution, 'institution_name')) else str(self.profile.institution or "")
+        def add_section_heading(title):
+            story.append(Paragraph(_esc(title.upper()), styles['ATSSectionHeading']))
+            story.append(HRFlowable(
+                width='100%',
+                thickness=0.85,
+                color=RULE_COLOR,
+                spaceBefore=0,
+                spaceAfter=4,
+            ))
 
+        resume_profile = getattr(self.profile, 'resume_profile', None)
+        contact = getattr(self.profile, 'contact', None)
+        current_edu = getattr(self.profile, 'current_education', None)
+        prev_edus = list(self.profile.previous_educations.all())
+        experiences = list(self.profile.experiences.all())
 
-        contact_info = []
-        if hasattr(self.profile, 'contact') and self.profile.contact:
-            c = self.profile.contact
-            if c.primary_email:
-                contact_info.append(f"<b>Email:</b> {c.primary_email}")
-            if c.mobile_number:
-                contact_info.append(f"<b>Phone:</b> {c.mobile_number}")
-            location_parts = [p for p in [c.city, c.district, c.state, c.country] if p]
-            if location_parts:
-                contact_info.append(f"<b>Location:</b> {', '.join(location_parts)}")
+        # --- CENTERED CANDIDATE HEADER ---
+        full_name = " ".join(
+            part for part in [self.profile.first_name, self.profile.middle_name, self.profile.last_name] if part
+        ).strip()
+        story.append(Paragraph(_esc(full_name.upper() or "STUDENT CANDIDATE"), styles['ATSNameHeader']))
 
-        contact_str = " &nbsp;|&nbsp; ".join(contact_info)
+        contact_parts = []
+        if contact:
+            loc_parts = [p for p in [contact.city or contact.district, contact.state, contact.country] if p]
+            if loc_parts:
+                contact_parts.append(_esc(", ".join(loc_parts)))
+            if contact.mobile_number:
+                contact_parts.append(_esc(contact.mobile_number))
+            email_addr = contact.primary_email or contact.personal_email
+            if email_addr:
+                contact_parts.append(_esc(email_addr))
+        if contact_parts:
+            story.append(Paragraph(" &nbsp;|&nbsp; ".join(contact_parts), styles['ATSContactLine']))
 
-        header_text = [
-            Paragraph(full_name, styles['CandidateName']),
-            Spacer(1, 2),
-            Paragraph(f"<b>Reg No:</b> {reg_no} &nbsp;|&nbsp; <b>Institution:</b> {inst_name}", styles['SubHeaderInfo']),
-        ]
-        if contact_str:
-            header_text.extend([
-                Spacer(1, 2),
-                Paragraph(contact_str, styles['SubHeaderInfo'])
-            ])
+        link_parts = []
+        if resume_profile:
+            for raw_link in [resume_profile.linkedin_url, resume_profile.github_url, resume_profile.portfolio_url]:
+                cleaned_link = _clean_link_display(raw_link)
+                if cleaned_link:
+                    link_parts.append(_esc(cleaned_link))
+        if link_parts:
+            story.append(Paragraph(" &nbsp;|&nbsp; ".join(link_parts), styles['ATSContactLine']))
 
-        # Check for profile photo
-        photo_element = None
-        if self.profile.profile_photo:
-            try:
-                photo_path = self.profile.profile_photo.path
-                if os.path.exists(photo_path):
-                    photo_element = Image(photo_path, width=0.95*inch, height=1.15*inch)
-            except Exception:
-                photo_element = None
+        story.append(Spacer(1, 5))
 
-        if photo_element:
-            header_table = Table([[header_text, photo_element]], colWidths=[420, 100])
-            header_table.setStyle(TableStyle([
-                ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
-                ('ALIGN', (1, 0), (1, 0), 'RIGHT'),
-            ]))
-            story.append(header_table)
-        else:
-            for item in header_text:
-                story.append(item)
+        # --- PROFESSIONAL SUMMARY ---
+        skills_groups = build_resolved_skills_groups(resume_profile, experiences)
+        custom_summary = (resume_profile.professional_summary or "").strip() if resume_profile else ""
+        summary_text = custom_summary or build_default_summary(self.profile, current_edu, experiences, skills_groups)
+        if summary_text:
+            add_section_heading("PROFESSIONAL SUMMARY")
+            story.append(Paragraph(_esc(summary_text), styles['ATSSummaryBody']))
 
-        story.append(Spacer(1, 10))
-        story.append(HRFlowable(width="100%", thickness=1.5, color=PRIMARY_COLOR, spaceAfter=10))
+        # --- TECHNICAL SKILLS ---
+        if skills_groups:
+            add_section_heading("TECHNICAL SKILLS")
+            for group in skills_groups:
+                cat = _esc(group['category'])
+                items = _esc(", ".join(group['items']))
+                story.append(Paragraph(f"&bull;&nbsp;&nbsp;<b>{cat}:</b> {items}", styles['ATSBullet']))
 
-        # --- PERSONAL DETAILS ---
-        story.append(Paragraph("PERSONAL DETAILS", styles['SectionHeading']))
-        personal_data = [
-            [
-                Paragraph("<b>Date of Birth:</b>", styles['BodyDarkBold']),
-                Paragraph(str(self.profile.date_of_birth or "N/A"), styles['BodyDark']),
-                Paragraph("<b>Gender:</b>", styles['BodyDarkBold']),
-                Paragraph(str(self.profile.gender or "N/A"), styles['BodyDark']),
-            ],
-            [
-                Paragraph("<b>Blood Group:</b>", styles['BodyDarkBold']),
-                Paragraph(str(self.profile.blood_group or "N/A"), styles['BodyDark']),
-                Paragraph("<b>Completion Status:</b>", styles['BodyDarkBold']),
-                Paragraph(f"{self.profile.profile_completion}% Completed", styles['BodyDark']),
-            ]
-        ]
-        if hasattr(self.profile, 'contact') and self.profile.contact and self.profile.contact.permanent_address:
-            personal_data.append([
-                Paragraph("<b>Address:</b>", styles['BodyDarkBold']),
-                Paragraph(self.profile.contact.permanent_address, styles['BodyDark']),
-                Paragraph("", styles['BodyDark']),
-                Paragraph("", styles['BodyDark']),
-            ])
-
-        personal_table = Table(personal_data, colWidths=[100, 160, 110, 150])
-        personal_table.setStyle(TableStyle([
-            ('VALIGN', (0, 0), (-1, -1), 'TOP'),
-            ('BOTTOMPADDING', (0, 0), (-1, -1), 3),
-            ('TOPPADDING', (0, 0), (-1, -1), 3),
-            ('SPAN', (1, 2), (3, 2)) if len(personal_data) > 2 else ('NOP', (0,0), (0,0)),
-        ]))
-        story.append(personal_table)
-        story.append(Spacer(1, 10))
-        story.append(HRFlowable(width="100%", thickness=0.5, color=colors.lightgrey, spaceAfter=8))
-
-        # --- CURRENT EDUCATION ---
-        story.append(Paragraph("CURRENT EDUCATION", styles['SectionHeading']))
-        if hasattr(self.profile, 'current_education') and self.profile.current_education:
-            edu = self.profile.current_education
-            prog_name = edu.program.name if edu.program else ""
-            branch_name = edu.branch.name if edu.branch else ""
-            
-            curr_edu_data = [
-                [
-                    Paragraph("<b>Program / Degree:</b>", styles['BodyDarkBold']),
-                    Paragraph(f"{prog_name} ({branch_name})", styles['BodyDark']),
-                    Paragraph("<b>Field of Study:</b>", styles['BodyDarkBold']),
-                    Paragraph(edu.field_of_study or "N/A", styles['BodyDark']),
-                ],
-                [
-                    Paragraph("<b>Batch / Semester:</b>", styles['BodyDarkBold']),
-                    Paragraph(f"Batch {edu.batch} | Sem {edu.semester}", styles['BodyDark']),
-                    Paragraph("<b>CGPA:</b>", styles['BodyDarkBold']),
-                    Paragraph(f"<b>{edu.cgpa}</b> / 10.00", styles['BodyDark']),
-                ],
-                [
-                    Paragraph("<b>Active Backlogs:</b>", styles['BodyDarkBold']),
-                    Paragraph(str(edu.active_backlogs), styles['BodyDark']),
-                    Paragraph("<b>Duration:</b>", styles['BodyDarkBold']),
-                    Paragraph(f"{edu.start_date} to {edu.end_date}", styles['BodyDark']),
-                ]
-            ]
-            curr_edu_table = Table(curr_edu_data, colWidths=[110, 150, 100, 160])
-            curr_edu_table.setStyle(TableStyle([
-                ('VALIGN', (0, 0), (-1, -1), 'TOP'),
-                ('BOTTOMPADDING', (0, 0), (-1, -1), 3),
-                ('TOPPADDING', (0, 0), (-1, -1), 3),
-            ]))
-            story.append(curr_edu_table)
-        else:
-            story.append(Paragraph("Current education details not provided.", styles['SubHeaderInfo']))
-
-        story.append(Spacer(1, 10))
-        story.append(HRFlowable(width="100%", thickness=0.5, color=colors.lightgrey, spaceAfter=8))
-
-        # --- PREVIOUS ACADEMICS ---
-        story.append(Paragraph("PREVIOUS ACADEMIC QUALIFICATIONS", styles['SectionHeading']))
-        prev_edus = self.profile.previous_educations.all()
-        if prev_edus.exists():
-            table_rows = [
-                [
-                    Paragraph("Qualification", styles['TableHead']),
-                    Paragraph("Institution / School", styles['TableHead']),
-                    Paragraph("Board / University", styles['TableHead']),
-                    Paragraph("Year", styles['TableHead']),
-                    Paragraph("Score", styles['TableHead']),
-                ]
-            ]
-            for item in prev_edus:
-                q_name = item.qualification_type.name if item.qualification_type else "N/A"
-                table_rows.append([
-                    Paragraph(q_name, styles['TableCell']),
-                    Paragraph(item.institution_name, styles['TableCell']),
-                    Paragraph(item.board_or_university, styles['TableCell']),
-                    Paragraph(str(item.year_of_passing), styles['TableCell']),
-                    Paragraph(f"{item.percentage}%", styles['TableCell']),
-                ])
-
-            prev_table = Table(table_rows, colWidths=[110, 150, 140, 50, 70])
-            prev_table.setStyle(TableStyle([
-                ('BACKGROUND', (0, 0), (-1, 0), PRIMARY_COLOR),
-                ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
-                ('BOTTOMPADDING', (0, 0), (-1, -1), 4),
-                ('TOPPADDING', (0, 0), (-1, -1), 4),
-                ('GRID', (0, 0), (-1, -1), 0.5, colors.lightgrey),
-                ('ROWBACKGROUNDS', (0, 1), (-1, -1), [colors.white, BG_LIGHT]),
-            ]))
-            story.append(prev_table)
-        else:
-            story.append(Paragraph("No previous academic qualification records provided.", styles['SubHeaderInfo']))
-
-        story.append(Spacer(1, 10))
-        story.append(HRFlowable(width="100%", thickness=0.5, color=colors.lightgrey, spaceAfter=8))
-
-        # --- WORK / INTERNSHIP EXPERIENCE ---
-        story.append(Paragraph("WORK & INTERNSHIP EXPERIENCE", styles['SectionHeading']))
-        experiences = self.profile.experiences.all()
-        if experiences.exists():
+        # --- EXPERIENCE ---
+        if experiences:
+            add_section_heading("EXPERIENCE")
             for exp in experiences:
-                emp_type = exp.employment_type.name if exp.employment_type else "Job"
-                end_str = str(exp.end_date) if exp.end_date else "Present"
-                date_str = f"{exp.start_date} – {end_str}"
-                
-                exp_header = f"<b>{exp.designation}</b> – {exp.company_name} <font color='#4B5563'>({emp_type})</font>"
-                story.append(Paragraph(exp_header, styles['BodyDark']))
-                story.append(Paragraph(f"<i>{exp.location} | {date_str}</i>", styles['SubHeaderInfo']))
-                if exp.description:
-                    story.append(Spacer(1, 2))
-                    story.append(Paragraph(exp.description, styles['TableCell']))
-                if hasattr(exp, 'skills') and exp.skills:
-                    story.append(Spacer(1, 2))
-                    skills_str = ", ".join(exp.skills)
-                    story.append(Paragraph(f"<b>Key Skills:</b> {skills_str}", styles['TableCell']))
-                story.append(Spacer(1, 6))
-        else:
-            story.append(Paragraph("No internship or work experience recorded.", styles['SubHeaderInfo']))
+                start_str = _format_month_year(exp.start_date)
+                end_str = _format_month_year(exp.end_date)
+                date_range = start_str if start_str == end_str else f"{start_str} – {end_str}"
+                emp_type = exp.employment_type.name if getattr(exp, 'employment_type', None) else ""
+                loc = str(getattr(exp, 'location', '') or '').strip()
 
-        story.append(Spacer(1, 10))
-        story.append(HRFlowable(width="100%", thickness=0.5, color=colors.lightgrey, spaceAfter=8))
+                title_bits = [f"<b>{_esc(exp.designation)}</b>" + (f" ({_esc(emp_type)})" if emp_type else "")]
+                title_bits.append(_esc(exp.company_name))
+                if loc:
+                    title_bits.append(_esc(loc))
+                title_bits.append(_esc(date_range))
 
-        # --- VERIFICATION DOCUMENTS ---
-        story.append(Paragraph("VERIFICATION DOCUMENTS STATUS", styles['SectionHeading']))
-        doc_status = []
-        if hasattr(self.profile, 'documents') and self.profile.documents:
-            docs = self.profile.documents
-            doc_status.append(f"<b>Resume Document:</b> {'Uploaded' if docs.resume else 'Not Uploaded'}")
-            doc_status.append(f"<b>Class 10 Certificate:</b> {'Uploaded' if docs.class10_certificate else 'Not Uploaded'}")
-            doc_status.append(f"<b>Class 12 Certificate:</b> {'Uploaded' if docs.class12_certificate else 'Not Uploaded'}")
-            doc_status.append(f"<b>Degree Marksheet:</b> {'Uploaded' if docs.degree_marksheet else 'Not Uploaded'}")
-        else:
-            doc_status.append("No verification documents uploaded yet.")
+                block = [Paragraph(" | ".join(title_bits), styles['ATSEntryHeader'])]
 
-        story.append(Paragraph(" &nbsp;|&nbsp; ".join(doc_status), styles['SubHeaderInfo']))
+                bullets = _split_description_bullets(exp.description)
+                for bullet in bullets:
+                    block.append(Paragraph(f"&bull;&nbsp;&nbsp;{_esc(bullet)}", styles['ATSBullet']))
 
-        # Build PDF Document
+                exp_skills = [str(s).strip() for s in (getattr(exp, 'skills', None) or []) if str(s).strip()]
+                if exp_skills:
+                    block.append(Paragraph(
+                        f"&bull;&nbsp;&nbsp;<b>Technologies &amp; Skills:</b> {_esc(', '.join(exp_skills))}",
+                        styles['ATSBullet']
+                    ))
+
+                block.append(Spacer(1, 4))
+                story.append(KeepTogether(block))
+
+        # --- PROJECTS ---
+        projects = []
+        if resume_profile and isinstance(resume_profile.projects, list):
+            projects = [p for p in resume_profile.projects if isinstance(p, dict) and str(p.get('title') or '').strip()]
+        if projects:
+            add_section_heading("PROJECTS")
+            for proj in projects:
+                title = _esc(proj.get('title', ''))
+                stack = str(proj.get('tech_stack') or '').strip()
+                header_line = f"<b>{title}</b>" + (f" | {_esc(stack)}" if stack else "")
+                block = [Paragraph(header_line, styles['ATSEntryHeader'])]
+                for bullet in (proj.get('bullets') or []):
+                    b_text = str(bullet or '').strip()
+                    if b_text:
+                        block.append(Paragraph(f"&bull;&nbsp;&nbsp;{_esc(b_text)}", styles['ATSBullet']))
+                block.append(Spacer(1, 4))
+                story.append(KeepTogether(block))
+
+        # --- EDUCATION ---
+        if current_edu or prev_edus:
+            add_section_heading("EDUCATION")
+
+            if current_edu:
+                prog_name = current_edu.program.name if current_edu.program else "Degree Program"
+                branch_name = current_edu.branch.name if current_edu.branch else ""
+                if branch_name and branch_name.lower() not in prog_name.lower():
+                    degree_title = f"{prog_name} ({branch_name})"
+                else:
+                    degree_title = prog_name
+
+                start_yr = str(current_edu.start_date.year) if current_edu.start_date else ""
+                end_yr = str(current_edu.end_date.year) if current_edu.end_date else ""
+                years_str = ""
+                if start_yr and end_yr:
+                    years_str = f"{start_yr} – {end_yr} (Expected)"
+                elif current_edu.batch:
+                    years_str = str(current_edu.batch)
+
+                line1_parts = [f"<b>{_esc(degree_title)}</b>"]
+                if years_str:
+                    line1_parts.append(_esc(years_str))
+                if current_edu.cgpa is not None:
+                    line1_parts.append(f"CGPA: {_esc(current_edu.cgpa)} / 10.00")
+                story.append(Paragraph(" | ".join(line1_parts), styles['ATSEntryHeader']))
+
+                inst_obj = getattr(self.profile, 'institution', None)
+                inst_name = inst_obj.institution_name if inst_obj else ""
+                univ_name = inst_obj.affiliated_university if (inst_obj and inst_obj.affiliated_university) else ""
+                sub_parts = [_esc(p) for p in [inst_name, univ_name] if p]
+                if sub_parts:
+                    story.append(Paragraph(" | ".join(sub_parts), styles['ATSEntrySubline']))
+
+                meta_parts = []
+                if getattr(current_edu, 'field_of_study', None):
+                    meta_parts.append(f"Field of Study: {_esc(current_edu.field_of_study)}")
+                if getattr(current_edu, 'semester', None):
+                    meta_parts.append(f"Semester {_esc(current_edu.semester)}")
+                if getattr(current_edu, 'active_backlogs', None) is not None:
+                    meta_parts.append(f"Active Backlogs: {_esc(current_edu.active_backlogs)}")
+                if meta_parts:
+                    story.append(Paragraph(" | ".join(meta_parts), styles['ATSEntryMeta']))
+
+            for prev in prev_edus:
+                qual_name = prev.qualification_type.name if prev.qualification_type else "Academic Qualification"
+                line1_parts = [f"<b>{_esc(qual_name)}</b>"]
+                if prev.year_of_passing:
+                    line1_parts.append(f"Batch {_esc(prev.year_of_passing)}")
+                if prev.percentage is not None:
+                    line1_parts.append(f"Score: {_esc(prev.percentage)}%")
+                story.append(Paragraph(" | ".join(line1_parts), styles['ATSEntryHeader']))
+
+                sub_parts = [_esc(p) for p in [prev.institution_name, prev.board_or_university] if p]
+                if sub_parts:
+                    story.append(Paragraph(" | ".join(sub_parts), styles['ATSEntrySubline']))
+
+        # --- CERTIFICATIONS AND ACHIEVEMENTS ---
+        certs = []
+        if resume_profile and isinstance(resume_profile.certifications_achievements, list):
+            certs = [str(c).strip() for c in resume_profile.certifications_achievements if str(c).strip()]
+        if certs:
+            add_section_heading("CERTIFICATIONS AND ACHIEVEMENTS")
+            for cert in certs:
+                story.append(Paragraph(f"&bull;&nbsp;&nbsp;{_esc(cert)}", styles['ATSBullet']))
+
         doc.build(story)
         pdf_value = buffer.getvalue()
         buffer.close()

@@ -184,3 +184,24 @@ class ResumeAnalysis(models.Model):
 
     def __str__(self):
         return f"ResumeAnalysis ({self.overall_score}/100, {self.status}) - {self.student}"
+
+
+class StudentResumeProfile(models.Model):
+    """Stores ATS-specific resume sections (links, summary, categorized skills, projects, achievements)."""
+    student = models.OneToOneField(
+        StudentProfile,
+        on_delete=models.CASCADE,
+        related_name='resume_profile'
+    )
+    linkedin_url = models.CharField(max_length=255, blank=True)
+    github_url = models.CharField(max_length=255, blank=True)
+    portfolio_url = models.CharField(max_length=255, blank=True)
+    professional_summary = models.TextField(blank=True)
+    technical_skills = models.JSONField(default=list, blank=True)
+    projects = models.JSONField(default=list, blank=True)
+    certifications_achievements = models.JSONField(default=list, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f"ATS Resume Profile - {self.student}"
