@@ -17,5 +17,8 @@ python manage.py seed_verified_institutions
 # Seed required master data (HiringType, EmploymentType, WorkMode, etc. idempotent, safe to rerun)
 python manage.py seed_master_data
 
+# Seed verified official company career opportunities (idempotent, safe to rerun)
+python manage.py seed_public_reference_jobs
+
 
 

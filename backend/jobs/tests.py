@@ -257,3 +257,33 @@ class VerifiedPublicReferenceOpportunityTests(TestCase):
         response = self.client.get('/api/v1/jobs/public-reference/')
         self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
 
+    def test_seed_public_reference_jobs_command_and_unpaginated_api(self):
+        """
+        seed_public_reference_jobs populates 19 verified company opportunities idempotently,
+        and GET /api/v1/jobs/public-reference/ returns all active records without pagination truncation.
+        """
+        from io import StringIO
+        from jobs.models import PublicReferenceJob
+
+        out = StringIO()
+        call_command('seed_public_reference_jobs', stdout=out)
+        self.assertEqual(PublicReferenceJob.objects.count(), 19)
+
+        # Idempotent re-run must not duplicate or alter existing records
+        call_command('seed_public_reference_jobs', stdout=out)
+        self.assertEqual(PublicReferenceJob.objects.count(), 19)
+
+        self.client.force_authenticate(user=self.student_user)
+        response = self.client.get('/api/v1/jobs/public-reference/')
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        results = response.data.get('results', response.data) if isinstance(response.data, dict) else response.data
+        self.assertEqual(len(results), 19)
+
+        for item in results:
+            self.assertTrue(item['company_website'].startswith('https://'))
+            self.assertTrue(item['application_url'].startswith('https://'))
+            self.assertTrue(item['source_url'].startswith('https://'))
+            self.assertTrue(item['is_reference_only'])
+            self.assertTrue(item['is_active'])
+            self.assertIsNotNone(item['verified_at'])
+

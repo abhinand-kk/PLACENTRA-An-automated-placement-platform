@@ -130,6 +130,7 @@ class PublicReferenceJobViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = PublicReferenceJob.objects.filter(is_active=True)
     serializer_class = PublicReferenceJobSerializer
     permission_classes = [permissions.IsAuthenticated]
+    pagination_class = None
     filter_backends = [filters.SearchFilter, filters.OrderingFilter]
     search_fields = ['job_title', 'company_name', 'location', 'industry']
     ordering_fields = ['created_at', 'company_name']
