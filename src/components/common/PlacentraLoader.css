@@ -1,0 +1,112 @@
+.placentra-loader-screen {
+  min-height: 100vh;
+  width: 100%;
+  background: #FFFFFF;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 0;
+  overflow: hidden;
+}
+
+.placentra-loader-stage {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.placentra-cursive-svg {
+  width: 100%;
+  max-width: 980px;
+  height: auto;
+  display: block;
+}
+
+.placentra-cursive-stroke {
+  stroke-width: 2.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 560 1000;
+  stroke-dashoffset: 560;
+  animation: placentraDrawFlow 2.9s cubic-bezier(0.42, 0.08, 0.58, 0.92) infinite;
+}
+
+.placentra-cursive-dot {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: placentraDotPop 2.9s ease-in-out infinite;
+}
+
+.placentra-loader-caption {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #475569;
+  letter-spacing: 0.01em;
+  padding: 0 16px;
+  text-align: center;
+}
+
+.placentra-loader-logo {
+  width: 18px;
+  height: 18px;
+  object-fit: contain;
+}
+
+@keyframes placentraDrawFlow {
+  0% {
+    stroke-dashoffset: 560;
+  }
+  38% {
+    stroke-dashoffset: -190;
+  }
+  60% {
+    stroke-dashoffset: -245;
+  }
+  100% {
+    stroke-dashoffset: -1000;
+  }
+}
+
+@keyframes placentraDotPop {
+  0%, 26% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  34%, 64% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  76%, 100% {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+}
+
+@media (max-width: 640px) {
+  .placentra-cursive-svg {
+    transform: scale(1.38);
+  }
+  .placentra-loader-caption {
+    margin-top: 12px;
+    font-size: 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .placentra-cursive-stroke {
+    animation: none;
+    stroke-dasharray: none;
+    stroke-dashoffset: 0;
+  }
+  .placentra-cursive-dot {
+    animation: none;
+    opacity: 1;
+  }
+}

@@ -34,6 +34,7 @@ import SmartResumeScore from './SmartResumeScore';
 import ExperienceSkillsSelector from '../common/ExperienceSkillsSelector';
 import DatePicker from '../common/DatePicker';
 import DemoModeBanner from '../common/DemoModeBanner';
+import PlacentraLoader from '../common/PlacentraLoader';
 import { getStudentDemoData, getRelativeDate, DEMO_JOBS } from '../../demo/panelDemoData';
 import { getMediaUrl } from '../../services/api';
 import '../common/SpotlightLayout.css';
@@ -429,14 +430,7 @@ export default function StudentDashboard({ initialTab = 'dashboard' }) {
   };
 
   if (loading) {
-    return (
-      <div className="student-dashboard-layout" style={{ justifyContent: 'center', alignItems: 'center' }}>
-        <div className="loading-center-container">
-          <Sparkles size={24} className="spin-gear-icon" color="#6366F1" style={{ marginRight: '10px' }} />
-          <span>Loading your PLACENTRA Student Portal...</span>
-        </div>
-      </div>
-    );
+    return <PlacentraLoader message="Preparing your PLACENTRA Student Portal..." />;
   }
 
   const completionPct = profile?.profile_completion || 0;

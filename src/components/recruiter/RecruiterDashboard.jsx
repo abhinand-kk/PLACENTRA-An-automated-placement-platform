@@ -36,6 +36,7 @@ import ScheduleInterviewModal from './ScheduleInterviewModal';
 import RecruiterInterviewCalendar from './RecruiterInterviewCalendar';
 import DatePicker from '../common/DatePicker';
 import DemoModeBanner from '../common/DemoModeBanner';
+import PlacentraLoader from '../common/PlacentraLoader';
 import { getRecruiterDemoData, getRelativeDate } from '../../demo/panelDemoData';
 import '../common/SpotlightLayout.css';
 import './RecruiterDashboard.css';
@@ -519,14 +520,7 @@ export default function RecruiterDashboard() {
   };
 
   if (loading) {
-    return (
-      <div className="recruiter-dashboard-layout" style={{ justifyContent: 'center', alignItems: 'center' }}>
-        <div className="empty-state-box" style={{ border: 'none', background: 'transparent' }}>
-          <Sparkles size={28} className="spin-gear-icon" color="#10B981" />
-          <p>Loading Recruiter Portal...</p>
-        </div>
-      </div>
-    );
+    return <PlacentraLoader message="Preparing your Recruiter Portal..." />;
   }
 
   const companyName = profile?.company_name || 'Partner Company';

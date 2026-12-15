@@ -32,6 +32,7 @@ import api from '../../services/api';
 import ChangePasswordCard from '../common/ChangePasswordCard';
 import DatePicker from '../common/DatePicker';
 import DemoModeBanner from '../common/DemoModeBanner';
+import PlacentraLoader from '../common/PlacentraLoader';
 import { getOfficerDemoData } from '../../demo/panelDemoData';
 import '../common/SpotlightLayout.css';
 import './OfficerDashboard.css';
@@ -725,14 +726,7 @@ export default function OfficerDashboard() {
   };
 
   if (loading) {
-    return (
-      <div className="officer-dashboard-layout" style={{ justifyContent: 'center', alignItems: 'center' }}>
-        <div className="empty-state-box" style={{ border: 'none', background: 'transparent' }}>
-          <Sparkles size={28} className="spin-gear-icon" color="#10B981" />
-          <p>Loading Placement Cell Workspace...</p>
-        </div>
-      </div>
-    );
+    return <PlacentraLoader message="Preparing Placement Cell Workspace..." />;
   }
 
   // Filtered Lists

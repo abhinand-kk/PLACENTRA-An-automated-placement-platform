@@ -1,12 +1,13 @@
 import React from 'react';
 import { Navigate, Outlet } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import PlacentraLoader from './common/PlacentraLoader';
 
 const ProtectedRoute = ({ allowedRoles }) => {
   const { token, role, loading } = useAuth();
 
   if (loading) {
-    return <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100vh', background: '#0a0d14', color: '#fff' }}>Loading PLACENTRA...</div>;
+    return <PlacentraLoader message="Verifying PLACENTRA session..." />;
   }
 
   if (!token) {
