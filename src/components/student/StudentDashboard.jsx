@@ -1418,29 +1418,106 @@ export default function StudentDashboard({ initialTab = 'dashboard' }) {
                     <div className="list-stack">
                       {filteredJobs.map((job) => {
                         const applied = isJobApplied(job.id);
+                        const campusLocations = (job.location || 'Campus / To be announced')
+                          .split(/,(?![^()]*\))/)
+                          .map((item) => item.trim())
+                          .filter(Boolean);
                         return (
-                          <div key={job.id} className="list-item-card" style={{ padding: '18px', gap: '16px' }}>
-                            <div className="item-main-info" style={{ flex: 1 }}>
-                              <h4 style={{ fontSize: '16px', fontWeight: 800, color: '#0A192F', marginBottom: '4px' }}>{job.job_title}</h4>
-                              <p className="item-sub-info" style={{ fontSize: '13.5px', color: '#475569' }}>
-                                <strong>{job.recruiter_detail?.company_name || 'Partner Company'}</strong> • 📍 {job.location || 'Location'} • 💰 {job.package_lpa ? `${job.package_lpa} LPA` : 'Salary Not Disclosed'}
+                          <div key={job.id} className="job-split-card">
+                            <div className="job-split-left">
+                              <div className="job-split-header">
+                                <h4 className="job-split-title">{job.job_title}</h4>
+                                <span className="job-badge-campus">Campus Placement</span>
+                              </div>
+                              <p className="job-split-company">
+                                <strong>{job.recruiter_detail?.company_name || 'Partner Company'}</strong>
+                                {' '}•{' '}
+                                <span>{job.employment_type_detail?.name || 'Full-Time'}</span>
                               </p>
-                              <p className="item-sub-info" style={{ marginTop: '4px', fontSize: '12.5px', color: '#64748B' }}>
-                                Min CGPA: {job.minimum_cgpa || '7.0'} • Deadline: {job.application_deadline || '2026-12-31'}
-                              </p>
+
+                              <div className="job-split-sections">
+                                <div className="job-split-section-box">
+                                  <span className="job-section-label">Role Overview</span>
+                                  <p className="job-section-text">
+                                    {job.job_description || 'Campus recruitment drive hosted through the institution placement cell.'}
+                                  </p>
+                                </div>
+                                <div className="job-split-section-box">
+                                  <span className="job-section-label">Drive &amp; Eligibility Summary</span>
+                                  <p className="job-section-text">
+                                    Min CGPA: {job.minimum_cgpa ?? '7.0'} • Max Active Backlogs: {job.maximum_active_backlogs ?? 0} •{' '}
+                                    {job.campus_visit_required === false ? 'Online / Remote Assessment' : 'On-Campus Visit'}
+                                  </p>
+                                </div>
+                              </div>
+
+                              <div className="job-split-footer">
+                                <span>Placement Cell Recruitment Drive</span>
+                                <span className="job-split-footnote">Track status under My Applications</span>
+                              </div>
                             </div>
-                            {applied ? (
-                              <span className="badge-tag badge-applied" style={{ padding: '8px 16px', fontSize: '13px' }}>✓ Applied</span>
-                            ) : (
-                              <button 
-                                type="button" 
-                                className="btn-wizard-primary" 
-                                style={{ padding: '8px 20px', fontSize: '13.5px', borderRadius: '8px' }} 
-                                onClick={() => handleApplyJob(job.id)}
-                              >
-                                Apply Now
-                              </button>
-                            )}
+
+                            <div className="job-quick-facts-box">
+                              <div className="job-quick-facts-title">Key Job Details</div>
+                              <div className="job-fact-list">
+                                <div className="job-fact-item">
+                                  <span className="job-fact-label">
+                                    <MapPin size={13} />
+                                    <span>Locations</span>
+                                  </span>
+                                  <div className="job-location-chips">
+                                    {campusLocations.map((city) => (
+                                      <span key={city} className="job-location-chip">{city}</span>
+                                    ))}
+                                  </div>
+                                </div>
+                                <div className="job-fact-item">
+                                  <span className="job-fact-label">
+                                    <Briefcase size={13} />
+                                    <span>Work Mode</span>
+                                  </span>
+                                  <span className="job-fact-value">
+                                    {job.work_mode_detail?.name || job.work_mode || 'On-Site / Hybrid'}
+                                  </span>
+                                </div>
+                                <div className="job-fact-item">
+                                  <span className="job-fact-label">
+                                    <span>Package</span>
+                                  </span>
+                                  <span className="job-fact-value">
+                                    {job.package_lpa ? `${job.package_lpa} LPA` : 'Salary Not Disclosed'}
+                                  </span>
+                                </div>
+                                <div className="job-fact-item">
+                                  <span className="job-fact-label">
+                                    <CheckCircle2 size={13} />
+                                    <span>Min CGPA</span>
+                                  </span>
+                                  <span className="job-fact-value">{job.minimum_cgpa ?? '7.0'}</span>
+                                </div>
+                                <div className="job-fact-item">
+                                  <span className="job-fact-label">
+                                    <Calendar size={13} />
+                                    <span>Deadline</span>
+                                  </span>
+                                  <span className="job-fact-value">{job.application_deadline || '2026-12-31'}</span>
+                                </div>
+                              </div>
+
+                              <div className="job-split-cta">
+                                {applied ? (
+                                  <span className="badge-tag badge-applied job-applied-pill">✓ Applied</span>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    className="btn-wizard-primary job-split-btn"
+                                    onClick={() => handleApplyJob(job.id)}
+                                  >
+                                    Apply Now
+                                  </button>
+                                )}
+                              </div>
+                            </div>
                           </div>
                         );
                       })}
@@ -1493,73 +1570,113 @@ export default function StudentDashboard({ initialTab = 'dashboard' }) {
                     </div>
                   ) : (
                     <div className="list-stack">
-                      {filteredPublicJobs.map((refJob) => (
-                        <div key={refJob.id} className="list-item-card" style={{ padding: '20px', gap: '16px', flexDirection: 'column', alignItems: 'stretch' }}>
-                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '10px' }}>
-                            <div>
-                              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px', flexWrap: 'wrap' }}>
-                                <span style={{ fontSize: '16px', fontWeight: 800, color: '#0A192F' }}>
-                                  {refJob.job_title}
-                                </span>
-                                <span className="badge-tag" style={{ background: '#ECFDF5', color: '#059669', border: '1px solid #A7F3D0', fontSize: '11px', fontWeight: 700 }}>
-                                  ✓ Verified Opportunity
-                                </span>
+                      {filteredPublicJobs.map((refJob) => {
+                        const refLocations = (refJob.location || 'India')
+                          .split(/,(?![^()]*\))/)
+                          .map((item) => item.trim())
+                          .filter(Boolean);
+                        return (
+                          <div key={refJob.id} className="job-split-card">
+                            <div className="job-split-left">
+                              <div className="job-split-header">
+                                <h4 className="job-split-title">{refJob.job_title}</h4>
+                                <span className="job-badge-verified">✓ Verified Opportunity</span>
                               </div>
-                              <p style={{ margin: '2px 0 0 0', fontSize: '13.5px', color: '#334155' }}>
+                              <p className="job-split-company">
                                 <strong>
-                                  <a href={refJob.company_website} target="_blank" rel="noopener noreferrer" style={{ color: '#2563EB', textDecoration: 'none' }}>
+                                  <a
+                                    href={refJob.company_website}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="job-company-link"
+                                  >
                                     {refJob.company_name} ↗
                                   </a>
                                 </strong>
-                                {' '}• 🏢 {refJob.industry} • 📍 {refJob.location} • 💼 {refJob.work_mode}
+                                {' '}•{' '}
+                                <span>{refJob.industry}</span>
                               </p>
-                            </div>
-                            <a
-                              href={refJob.application_url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="btn-wizard-primary"
-                              style={{
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: '6px',
-                                textDecoration: 'none',
-                                padding: '8px 18px',
-                                fontSize: '13px',
-                                borderRadius: '8px',
-                                fontWeight: 600
-                              }}
-                            >
-                              <span>Apply on Official Portal</span>
-                              <ExternalLink size={14} />
-                            </a>
-                          </div>
 
-                          <div style={{ background: '#F8FAFC', padding: '12px 14px', borderRadius: '8px', border: '1px solid #E2E8F0', fontSize: '13px', color: '#475569', display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                            <div>
-                              <strong style={{ color: '#0F172A' }}>Package / Remuneration:</strong> {refJob.package_details}
-                            </div>
-                            <div>
-                              <strong style={{ color: '#0F172A' }}>Eligibility Criteria:</strong> {refJob.eligibility_criteria}
-                            </div>
-                            <div>
-                              <strong style={{ color: '#0F172A' }}>Description:</strong> {refJob.job_description}
-                            </div>
-                          </div>
+                              <div className="job-split-sections">
+                                <div className="job-split-section-box">
+                                  <span className="job-section-label">Role Overview</span>
+                                  <p className="job-section-text">{refJob.job_description}</p>
+                                </div>
+                                <div className="job-split-section-box">
+                                  <span className="job-section-label">Eligibility Criteria</span>
+                                  <p className="job-section-text">{refJob.eligibility_criteria}</p>
+                                </div>
+                              </div>
 
-                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', fontSize: '12px', color: '#64748B' }}>
-                            <span>
-                              Verified on {refJob.verified_at} from{' '}
-                              <a href={refJob.source_url} target="_blank" rel="noopener noreferrer" style={{ color: '#64748B', textDecoration: 'underline' }}>
-                                Official Careers Page ↗
-                              </a>
-                            </span>
-                            <span style={{ fontStyle: 'italic' }}>
-                              Reference only • Official submission takes place on employer ATS
-                            </span>
+                              <div className="job-split-footer">
+                                <span>
+                                  Verified on {refJob.verified_at} from{' '}
+                                  <a
+                                    href={refJob.source_url}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="job-source-link"
+                                  >
+                                    Official Careers Page ↗
+                                  </a>
+                                </span>
+                                <span className="job-split-footnote">
+                                  Reference only • Official submission takes place on employer ATS
+                                </span>
+                              </div>
+                            </div>
+
+                            <div className="job-quick-facts-box">
+                              <div className="job-quick-facts-title">Key Job Details</div>
+                              <div className="job-fact-list">
+                                <div className="job-fact-item">
+                                  <span className="job-fact-label">
+                                    <MapPin size={13} />
+                                    <span>Locations</span>
+                                  </span>
+                                  <div className="job-location-chips">
+                                    {refLocations.map((city) => (
+                                      <span key={city} className="job-location-chip">{city}</span>
+                                    ))}
+                                  </div>
+                                </div>
+                                <div className="job-fact-item">
+                                  <span className="job-fact-label">
+                                    <Briefcase size={13} />
+                                    <span>Work Mode</span>
+                                  </span>
+                                  <span className="job-fact-value">{refJob.work_mode}</span>
+                                </div>
+                                <div className="job-fact-item">
+                                  <span className="job-fact-label">
+                                    <span>Package</span>
+                                  </span>
+                                  <span className="job-fact-value">{refJob.package_details}</span>
+                                </div>
+                                <div className="job-fact-item">
+                                  <span className="job-fact-label">
+                                    <ShieldCheck size={13} />
+                                    <span>Intake Status</span>
+                                  </span>
+                                  <span className="job-fact-value">Verified on Official Portal</span>
+                                </div>
+                              </div>
+
+                              <div className="job-split-cta">
+                                <a
+                                  href={refJob.application_url}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="btn-wizard-primary job-split-btn"
+                                >
+                                  <span>Apply on Official Portal</span>
+                                  <ExternalLink size={14} />
+                                </a>
+                              </div>
+                            </div>
                           </div>
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   )}
                 </>
