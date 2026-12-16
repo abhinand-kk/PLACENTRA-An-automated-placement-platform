@@ -365,3 +365,36 @@ class SkillGapMatchAPITests(TestCase):
         self.assertEqual(res_bad.status_code, status.HTTP_400_BAD_REQUEST)
         res_404 = self.client.post('/api/v1/students/skill-match/', {'job_id': 999999}, format='json')
         self.assertEqual(res_404.status_code, status.HTTP_404_NOT_FOUND)
+
+    def test_graduate_enterprise_reference_job_extracts_cloud_fullstack_and_ai(self):
+        """Graduate postings (e.g. Accenture/Cognizant descriptions) extract real domain skills cleanly."""
+        accenture_ref = PublicReferenceJob.objects.create(
+            company_name='Accenture India',
+            company_website='https://www.accenture.com',
+            industry='Technology Consulting & Digital Transformation',
+            job_title='Associate Software Engineer (Packaged App Development Associate)',
+            job_description=(
+                'Accenture hires early-career MCA and engineering graduates to design, build, test, and support '
+                'cloud, full-stack web, ERP, and AI-enabled enterprise applications.'
+            ),
+            location='Bengaluru, Hyderabad',
+            work_mode='Hybrid',
+            eligibility_criteria='MCA graduates with strong programming fundamentals.',
+            package_details='4.50 LPA',
+            application_url='https://www.accenture.com/in-en/careers',
+            source_url='https://www.accenture.com/in-en/careers',
+            verified_at=date.today(),
+        )
+        StudentResumeProfile.objects.create(
+            student=self.profile,
+            technical_skills=[{'category': 'Core', 'items': ['Full-Stack Web Development', 'Software Engineering']}],
+        )
+        self.client.force_authenticate(user=self.student_user)
+        res = self.client.post('/api/v1/students/skill-match/', {'public_job_id': accenture_ref.id}, format='json')
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        a = res.data['analysis']
+        self.assertEqual(a['match_status'], 'completed')
+        self.assertIsNotNone(a['overall_match_percentage'])
+        self.assertIn('Full-Stack Web Development', a['matched_required_skills'])
+        self.assertIn('Cloud Computing', a['missing_required_skills'])
+        self.assertIn('AI', a['missing_required_skills'])

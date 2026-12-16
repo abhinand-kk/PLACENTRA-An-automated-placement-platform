@@ -354,12 +354,12 @@ SKILL_TAXONOMY: dict[str, dict[str, Any]] = {
     },
     'oop': {
         'display': 'Object-Oriented Programming',
-        'aliases': ('oop', 'object-oriented programming', 'object oriented programming'),
+        'aliases': ('oop', 'object-oriented programming', 'object oriented programming', 'object-oriented design', 'object oriented design'),
         'recommendation': 'Master classes, inheritance, polymorphism, encapsulation, and SOLID design principles.',
     },
     'dbms': {
         'display': 'Database Design (DBMS)',
-        'aliases': ('dbms', 'database design', 'database management systems', 'rdbms'),
+        'aliases': ('dbms', 'database design', 'database schemas', 'database management systems', 'rdbms'),
         'recommendation': 'Review ER modeling, normalization forms, ACID properties, and indexing.',
     },
     'agile': {
@@ -381,6 +381,36 @@ SKILL_TAXONOMY: dict[str, dict[str, Any]] = {
         'display': 'React Native',
         'aliases': ('react native',),
         'recommendation': 'Practice cross-platform mobile components and navigation with React Native.',
+    },
+    'cloud_computing': {
+        'display': 'Cloud Computing',
+        'aliases': ('cloud computing', 'cloud applications', 'cloud saas', 'cloud'),
+        'recommendation': 'Learn cloud fundamentals, hosting models, and practice deploying apps on AWS or Azure.',
+    },
+    'full_stack': {
+        'display': 'Full-Stack Web Development',
+        'aliases': ('full-stack web', 'full-stack development', 'full stack web', 'full stack development', 'full-stack', 'web development', 'web applications'),
+        'recommendation': 'Build an end-to-end web application connecting a React/HTML frontend to a REST API backend and database.',
+    },
+    'software_engineering': {
+        'display': 'Software Engineering',
+        'aliases': ('software engineering', 'software development', 'programming fundamentals'),
+        'recommendation': 'Practice modular code structure, SDLC workflows, debugging, and clean design principles.',
+    },
+    'artificial_intelligence': {
+        'display': 'Artificial Intelligence',
+        'aliases': ('artificial intelligence', 'generative ai'),
+        'recommendation': 'Explore applied AI concepts, LLM/API workflows, and prompt-driven application features.',
+    },
+    'data_engineering': {
+        'display': 'Data Engineering',
+        'aliases': ('data engineering', 'etl pipelines', 'data pipelines'),
+        'recommendation': 'Learn ETL data pipelines, SQL transformations, and structured data warehousing basics.',
+    },
+    'erp': {
+        'display': 'Enterprise Applications (ERP)',
+        'aliases': ('erp', 'enterprise applications'),
+        'recommendation': 'Understand enterprise software workflows, modular business processes, and system integration.',
     },
 }
 
@@ -419,6 +449,7 @@ SPECIAL_TEXT_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     ('c', re.compile(r'(?:^|[,/;(\s])C(?:\s+programming|\s+language|(?=\s*[,/;)]))')),
     ('r_lang', re.compile(r'(?:^|[,/;(\s])R(?:\s+programming|\s+language|\s+Studio)(?![A-Za-z0-9_])', re.IGNORECASE)),
     ('golang', re.compile(r'(?:\bGolang\b|\bGo\s+(?:programming|language|backend|services)\b)', re.IGNORECASE)),
+    ('artificial_intelligence', re.compile(r'(?<![A-Za-z0-9_])AI(?=-enabled|\s+models|\s+tools|\s+applications|(?![A-Za-z0-9_]))')),
 ]
 
 PREFERRED_CUE_RE = re.compile(
@@ -940,8 +971,10 @@ def compute_student_fingerprint(profile, resume_hash: str = '') -> str:
 
 def compute_job_fingerprint(*, job=None, public_job=None) -> str:
     """Deterministic SHA-256 fingerprint of job requirements and description."""
+    taxonomy_version = 'v2'
     if job is not None:
         payload = {
+            'v': taxonomy_version,
             'type': 'job',
             'id': job.id,
             'updated_at': job.updated_at.isoformat() if job.updated_at else '',
@@ -953,6 +986,7 @@ def compute_job_fingerprint(*, job=None, public_job=None) -> str:
         }
     else:
         payload = {
+            'v': taxonomy_version,
             'type': 'public_job',
             'id': public_job.id,
             'updated_at': public_job.updated_at.isoformat() if public_job.updated_at else '',

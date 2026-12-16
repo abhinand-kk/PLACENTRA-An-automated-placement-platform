@@ -1,13 +1,10 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import {
   X,
-  Target,
-  CheckCircle2,
   AlertTriangle,
-  Sparkles,
   RefreshCw,
-  Info,
-  BookOpen,
+  ChevronDown,
+  ChevronUp,
   ShieldAlert,
 } from 'lucide-react';
 import api from '../../services/api';
@@ -25,6 +22,7 @@ export default function SkillGapModal({ target, isDemoMode = false, onClose }) {
   const [error, setError] = useState('');
   const [analysis, setAnalysis] = useState(null);
   const [cached, setCached] = useState(false);
+  const [showDetails, setShowDetails] = useState(false);
 
   const runMatchAnalysis = useCallback(
     async (forceRefresh = false) => {
@@ -62,6 +60,7 @@ export default function SkillGapModal({ target, isDemoMode = false, onClose }) {
   );
 
   useEffect(() => {
+    setShowDetails(false);
     runMatchAnalysis(false);
   }, [runMatchAnalysis]);
 
@@ -75,23 +74,30 @@ export default function SkillGapModal({ target, isDemoMode = false, onClose }) {
       : jobItem.recruiter_detail?.company_name || 'Partner Company';
 
   const viewState = deriveSkillMatchViewState({ loading: loading || refreshing, error, analysis });
-  const overallTier = getSkillMatchTier(analysis?.overall_match_percentage);
+  const pct = analysis?.overall_match_percentage;
+  const overallTier = getSkillMatchTier(pct);
+
+  const matchedAll = Array.from(
+    new Set([
+      ...(analysis?.matched_required_skills || []),
+      ...(analysis?.matched_preferred_skills || []),
+    ])
+  );
+  const missingRequired = analysis?.missing_required_skills || [];
+  const missingPreferred = analysis?.missing_preferred_skills || [];
+  const progressWidth = pct !== null && pct !== undefined ? `${Math.max(0, Math.min(100, Number(pct)))}%` : '0%';
 
   return (
     <div className="skillgap-overlay" role="dialog" aria-modal="true" aria-labelledby="skillgap-modal-title">
       <div className="skillgap-modal">
-        {/* Header */}
+        {/* Clean Header matching example: Job Title – Company */}
         <div className="skillgap-header">
-          <div className="skillgap-title-group">
-            <div className="skillgap-kicker">
-              <Target size={15} />
-              <span>Skill-Gap Checker &amp; Match Breakdown</span>
-            </div>
-            <h3 id="skillgap-modal-title">{jobTitle}</h3>
-            <p className="skillgap-company">{companyName}</p>
-          </div>
+          <h3 id="skillgap-modal-title">
+            {jobTitle} <span className="skillgap-dash">&ndash;</span>{' '}
+            <span className="skillgap-company-inline">{companyName}</span>
+          </h3>
           <button type="button" className="skillgap-close-btn" onClick={onClose} aria-label="Close modal">
-            <X size={20} />
+            <X size={18} />
           </button>
         </div>
 
@@ -101,17 +107,17 @@ export default function SkillGapModal({ target, isDemoMode = false, onClose }) {
             <div className="skillgap-state-box">
               <div className="skillgap-spinner" />
               <p className="skillgap-state-title">
-                {refreshing ? 'Recalculating Skill Match...' : 'Analyzing Job Requirements & Your Profile...'}
+                {refreshing ? 'Recalculating Skill Match...' : 'Checking Skills & Match Percentage...'}
               </p>
               <p className="skillgap-state-sub">
-                Extracting verified skills from your profile, experiences, projects, and uploaded resume.
+                Comparing job requirements against your profile skills, projects, and uploaded resume.
               </p>
             </div>
           )}
 
           {viewState === 'error' && (
             <div className="skillgap-error-box">
-              <AlertTriangle size={28} color="#DC2626" />
+              <AlertTriangle size={24} color="#DC2626" />
               <div>
                 <h4>Unable to Load Skill Match</h4>
                 <p>{error}</p>
@@ -126,15 +132,14 @@ export default function SkillGapModal({ target, isDemoMode = false, onClose }) {
 
           {analysis && viewState !== 'loading' && viewState !== 'error' && (
             <>
-              {/* Insufficient Requirements or Incomplete Profile Notices */}
               {viewState === 'insufficient_requirements' && (
                 <div className="skillgap-notice-banner warning">
                   <ShieldAlert size={18} />
                   <div>
-                    <strong>Required Skills Not Specified on This Job</strong>
+                    <strong>No Specific Technical Skills Listed on This Job</strong>
                     <p>
                       {analysis.explanation?.summary ||
-                        'This job posting does not list specific required technical skills, so a required-skill match percentage is marked unavailable rather than returning an arbitrary score.'}
+                        'Required skill percentage is unavailable because this job does not specify technical skills yet.'}
                     </p>
                   </div>
                 </div>
@@ -144,207 +149,157 @@ export default function SkillGapModal({ target, isDemoMode = false, onClose }) {
                 <div className="skillgap-notice-banner warning">
                   <AlertTriangle size={18} />
                   <div>
-                    <strong>Incomplete Profile / Resume Skills</strong>
+                    <strong>Add Your Skills or Upload a Resume PDF</strong>
                     <p>
                       {analysis.explanation?.summary ||
-                        'No technical skills were detected from your profile or uploaded PDF resume yet. Add skills in My Resume or Experience and click Recalculate.'}
+                        'No technical skills were found in your profile or resume yet.'}
                     </p>
                   </div>
                 </div>
               )}
 
-              {/* Metrics Grid */}
-              <div className="skillgap-metrics-grid">
-                <div className={`skillgap-metric-card primary tone-${overallTier.tone}`}>
-                  <div className="metric-top">
-                    <span className="metric-label">Overall Match</span>
-                    <span className={`metric-tier-pill tone-${overallTier.tone}`}>{overallTier.label}</span>
-                  </div>
-                  <div className="metric-value">{formatPercentageValue(analysis.overall_match_percentage)}</div>
-                  <div className="metric-foot">
-                    {cached ? 'Cached from latest unchanged data' : 'Freshly calculated'}
-                  </div>
-                </div>
-
-                <div className="skillgap-metric-card">
-                  <span className="metric-label">Required Skills Match</span>
-                  <div className="metric-value dark">{formatPercentageValue(analysis.required_match_percentage)}</div>
-                  <div className="metric-foot">
-                    {analysis.matched_required_skills?.length || 0} of{' '}
-                    {(analysis.matched_required_skills?.length || 0) +
-                      (analysis.missing_required_skills?.length || 0)}{' '}
-                    matched
-                  </div>
-                </div>
-
-                <div className="skillgap-metric-card">
-                  <span className="metric-label">Preferred Skills</span>
-                  <div className="metric-value dark">
-                    {analysis.preferred_match_percentage !== null &&
-                    analysis.preferred_match_percentage !== undefined
-                      ? formatPercentageValue(analysis.preferred_match_percentage)
-                      : 'None Listed'}
-                  </div>
-                  <div className="metric-foot">
-                    {(analysis.matched_preferred_skills?.length || 0) +
-                      (analysis.missing_preferred_skills?.length || 0) >
-                    0
-                      ? `${analysis.matched_preferred_skills?.length || 0} of ${
-                          (analysis.matched_preferred_skills?.length || 0) +
-                          (analysis.missing_preferred_skills?.length || 0)
-                        } bonus skills`
-                      : 'No preferred skills listed'}
-                  </div>
-                </div>
-
-                <div className="skillgap-metric-card">
-                  <span className="metric-label">TF-IDF Text Similarity</span>
-                  <div className="metric-value dark">{formatPercentageValue(analysis.text_similarity_score)}</div>
-                  <div className="metric-foot">Supplementary corpus overlap</div>
-                </div>
-              </div>
-
-              {/* Matched & Missing Skills Breakdown */}
-              <div className="skillgap-skills-grid">
-                <div className="skillgap-panel">
-                  <h4 className="panel-heading good">
-                    <CheckCircle2 size={15} />
-                    <span>Matched Required Skills ({analysis.matched_required_skills?.length || 0})</span>
-                  </h4>
-                  {analysis.matched_required_skills?.length > 0 ? (
-                    <div className="skill-chips-wrap">
-                      {analysis.matched_required_skills.map((skill) => (
-                        <span key={skill} className="skill-chip chip-matched">
-                          {skill}
-                        </span>
-                      ))}
-                    </div>
-                  ) : (
-                    <p className="skillgap-empty-line">No required skills matched yet.</p>
-                  )}
-                </div>
-
-                <div className="skillgap-panel">
-                  <h4 className="panel-heading gap">
-                    <AlertTriangle size={15} />
-                    <span>Missing Required Skills ({analysis.missing_required_skills?.length || 0})</span>
-                  </h4>
-                  {analysis.missing_required_skills?.length > 0 ? (
-                    <div className="skill-chips-wrap">
-                      {analysis.missing_required_skills.map((skill) => (
-                        <span key={skill} className="skill-chip chip-missing">
-                          {skill}
-                        </span>
-                      ))}
-                    </div>
-                  ) : (
-                    <p className="skillgap-empty-line">
-                      {viewState === 'insufficient_requirements'
-                        ? 'No required skills specified.'
-                        : 'All detected required skills matched.'}
-                    </p>
-                  )}
-                </div>
-              </div>
-
-              {/* Preferred Skills Breakdown (shown when job specifies preferred skills) */}
-              {((analysis.matched_preferred_skills?.length || 0) > 0 ||
-                (analysis.missing_preferred_skills?.length || 0) > 0) && (
-                <div className="skillgap-skills-grid">
-                  <div className="skillgap-panel">
-                    <h4 className="panel-heading pref">
-                      <Sparkles size={15} />
-                      <span>Matched Preferred Skills ({analysis.matched_preferred_skills?.length || 0})</span>
-                    </h4>
-                    {analysis.matched_preferred_skills?.length > 0 ? (
-                      <div className="skill-chips-wrap">
-                        {analysis.matched_preferred_skills.map((skill) => (
-                          <span key={skill} className="skill-chip chip-pref-matched">
-                            {skill}
-                          </span>
-                        ))}
-                      </div>
-                    ) : (
-                      <p className="skillgap-empty-line">None of the preferred skills matched yet.</p>
-                    )}
-                  </div>
-
-                  <div className="skillgap-panel">
-                    <h4 className="panel-heading neutral">
-                      <span>Missing Preferred Skills ({analysis.missing_preferred_skills?.length || 0})</span>
-                    </h4>
-                    {analysis.missing_preferred_skills?.length > 0 ? (
-                      <div className="skill-chips-wrap">
-                        {analysis.missing_preferred_skills.map((skill) => (
-                          <span key={skill} className="skill-chip chip-pref-missing">
-                            {skill}
-                          </span>
-                        ))}
-                      </div>
-                    ) : (
-                      <p className="skillgap-empty-line">All preferred skills matched.</p>
-                    )}
-                  </div>
-                </div>
-              )}
-
-              {/* Student Identified Skills */}
-              <div className="skillgap-panel">
-                <h4 className="panel-heading neutral">
-                  <span>
-                    Skills Identified in Your Profile &amp; Resume ({analysis.identified_student_skills?.length || 0})
+              {/* Hero Match Percentage + Pill + Progress Bar */}
+              <div className="skillgap-hero-score">
+                <div className="skillgap-score-row">
+                  <span className={`skillgap-big-pct tone-${overallTier.tone}`}>
+                    {formatPercentageValue(pct)}
                   </span>
-                </h4>
-                {analysis.identified_student_skills?.length > 0 ? (
+                  <span className={`skillgap-status-pill tone-${overallTier.tone}`}>
+                    {overallTier.label}
+                  </span>
+                </div>
+                <div className="skillgap-progress-track">
+                  <div
+                    className={`skillgap-progress-fill tone-${overallTier.tone}`}
+                    style={{ width: progressWidth }}
+                  />
+                </div>
+              </div>
+
+              {/* Clean 2-Metric Count Row */}
+              <div className="skillgap-counts-row">
+                <div className="skillgap-count-item">
+                  <div className="count-num good">{matchedAll.length}</div>
+                  <div className="count-label">Matched skills</div>
+                </div>
+                <div className="skillgap-count-item">
+                  <div className="count-num gap">{missingRequired.length}</div>
+                  <div className="count-label">Missing required skills</div>
+                </div>
+              </div>
+
+              {/* Matched skills */}
+              <div className="skillgap-simple-section">
+                <h4>Matched skills</h4>
+                {matchedAll.length > 0 ? (
                   <div className="skill-chips-wrap">
-                    {analysis.identified_student_skills.map((skill) => (
-                      <span key={skill} className="skill-chip chip-student">
+                    {matchedAll.map((skill) => (
+                      <span key={skill} className="skill-chip chip-matched">
                         {skill}
                       </span>
                     ))}
                   </div>
                 ) : (
-                  <p className="skillgap-empty-line">No technical skills extracted from your profile or resume yet.</p>
+                  <p className="skillgap-empty-line">No matched skills found yet.</p>
                 )}
               </div>
 
-              {/* Actionable Recommendations */}
+              {/* Skills to improve */}
+              <div className="skillgap-simple-section">
+                <h4>Skills to improve</h4>
+                {missingRequired.length > 0 || missingPreferred.length > 0 ? (
+                  <div className="skill-chips-wrap">
+                    {missingRequired.map((skill) => (
+                      <span key={`req-${skill}`} className="skill-chip chip-missing">
+                        {skill}
+                      </span>
+                    ))}
+                    {missingPreferred.map((skill) => (
+                      <span key={`pref-${skill}`} className="skill-chip chip-pref-missing" title="Preferred skill">
+                        {skill} (Preferred)
+                      </span>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="skillgap-empty-line">
+                    {viewState === 'insufficient_requirements'
+                      ? 'No required skill gaps detected.'
+                      : 'Great coverage — no missing skills detected!'}
+                  </p>
+                )}
+              </div>
+
+              {/* Recommendations */}
               {analysis.recommendations?.length > 0 && (
-                <div className="skillgap-panel">
-                  <h4 className="panel-heading info">
-                    <BookOpen size={15} />
-                    <span>Recommended Focus Areas</span>
-                  </h4>
-                  <ul className="skillgap-rec-list">
-                    {analysis.recommendations.map((rec, idx) => (
-                      <li key={`${rec.skill}-${idx}`} className="skillgap-rec-item">
-                        <span className={`rec-priority priority-${rec.priority || 'required'}`}>
-                          {rec.priority === 'preferred'
-                            ? 'Preferred'
-                            : rec.priority === 'info'
-                            ? 'Profile Tip'
-                            : 'Required Gap'}
-                        </span>
-                        <div className="rec-content">
-                          <strong>{rec.skill}:</strong> {rec.advice}
-                        </div>
-                      </li>
+                <div className="skillgap-simple-section">
+                  <h4>Recommendations</h4>
+                  <ul className="skillgap-simple-rec-list">
+                    {analysis.recommendations.slice(0, 5).map((rec, idx) => (
+                      <li key={`${rec.skill}-${idx}`}>{rec.advice}</li>
                     ))}
                   </ul>
                 </div>
               )}
 
-              {/* Transparent Formula & Disclaimer */}
-              <div className="skillgap-formula-box">
-                <div className="formula-title">
-                  <Info size={14} />
-                  <span>How Your Match Score Was Calculated</span>
-                </div>
-                <p>{analysis.explanation?.summary}</p>
-                <p className="formula-detail">{analysis.explanation?.formula}</p>
-                <p className="formula-detail">{analysis.explanation?.tfidf_note}</p>
-                <p className="formula-disclaimer">{analysis.explanation?.disclaimer}</p>
+              {/* Subtle Collapsible Technical Details */}
+              <div className="skillgap-details-toggle-wrap">
+                <button
+                  type="button"
+                  className="btn-skillgap-details-toggle"
+                  onClick={() => setShowDetails((prev) => !prev)}
+                >
+                  <span>
+                    Score formula, TF-IDF similarity &amp; your detected skills (
+                    {analysis.identified_student_skills?.length || 0})
+                  </span>
+                  {showDetails ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+                </button>
+
+                {showDetails && (
+                  <div className="skillgap-details-drawer">
+                    <div className="details-metrics-inline">
+                      <span>
+                        <strong>Required Match:</strong> {formatPercentageValue(analysis.required_match_percentage)}
+                      </span>
+                      <span>
+                        <strong>Preferred Match:</strong>{' '}
+                        {analysis.preferred_match_percentage !== null &&
+                        analysis.preferred_match_percentage !== undefined
+                          ? formatPercentageValue(analysis.preferred_match_percentage)
+                          : 'None Listed'}
+                      </span>
+                      <span>
+                        <strong>TF-IDF Similarity:</strong> {formatPercentageValue(analysis.text_similarity_score)}
+                      </span>
+                      <span>
+                        <strong>Status:</strong> {cached ? 'Cached' : 'Freshly calculated'}
+                      </span>
+                    </div>
+
+                    {analysis.identified_student_skills?.length > 0 && (
+                      <div className="details-student-skills">
+                        <div className="details-sublabel">Detected from your profile &amp; resume:</div>
+                        <div className="skill-chips-wrap">
+                          {analysis.identified_student_skills.map((skill) => (
+                            <span key={skill} className="skill-chip chip-student">
+                              {skill}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    <p className="details-formula-text">{analysis.explanation?.summary}</p>
+                    <p className="details-formula-text">{analysis.explanation?.formula}</p>
+                    <p className="details-formula-text">{analysis.explanation?.tfidf_note}</p>
+                  </div>
+                )}
               </div>
+
+              <p className="skillgap-bottom-disclaimer">
+                {analysis.explanation?.disclaimer ||
+                  'Calculated from your profile skills, resume, and this job’s requirements. Advisory use only.'}
+              </p>
             </>
           )}
         </div>

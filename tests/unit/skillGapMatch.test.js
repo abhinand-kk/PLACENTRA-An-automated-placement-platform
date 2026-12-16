@@ -48,11 +48,11 @@ test('Skill-Gap Match - View State Transitions (Loading, Error, Empty, Insuffici
 });
 
 test('Skill-Gap Match - Score Tiers & Bounds Formatting', () => {
-  assert.deepEqual(getSkillMatchTier(85), { label: 'Strong Fit', tone: 'emerald' });
-  assert.deepEqual(getSkillMatchTier(60), { label: 'Good Fit', tone: 'blue' });
-  assert.deepEqual(getSkillMatchTier(35), { label: 'Growing Fit', tone: 'amber' });
-  assert.deepEqual(getSkillMatchTier(10), { label: 'Early Match', tone: 'rose' });
-  assert.deepEqual(getSkillMatchTier(null), { label: 'Insufficient Data', tone: 'slate' });
+  assert.deepEqual(getSkillMatchTier(85), { label: 'Strong match', tone: 'emerald' });
+  assert.deepEqual(getSkillMatchTier(60), { label: 'Good match', tone: 'emerald' });
+  assert.deepEqual(getSkillMatchTier(35), { label: 'Partial match', tone: 'amber' });
+  assert.deepEqual(getSkillMatchTier(10), { label: 'Low match', tone: 'rose' });
+  assert.deepEqual(getSkillMatchTier(null), { label: 'Insufficient data', tone: 'slate' });
 
   assert.equal(formatPercentageValue(null), 'Unavailable');
   assert.equal(formatPercentageValue(75), '75%');

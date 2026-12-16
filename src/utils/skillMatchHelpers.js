@@ -4,13 +4,13 @@
 
 export function getSkillMatchTier(percentage) {
   if (percentage === null || percentage === undefined || Number.isNaN(Number(percentage))) {
-    return { label: 'Insufficient Data', tone: 'slate' };
+    return { label: 'Insufficient data', tone: 'slate' };
   }
   const num = Number(percentage);
-  if (num >= 75) return { label: 'Strong Fit', tone: 'emerald' };
-  if (num >= 50) return { label: 'Good Fit', tone: 'blue' };
-  if (num >= 25) return { label: 'Growing Fit', tone: 'amber' };
-  return { label: 'Early Match', tone: 'rose' };
+  if (num >= 75) return { label: 'Strong match', tone: 'emerald' };
+  if (num >= 50) return { label: 'Good match', tone: 'emerald' };
+  if (num >= 25) return { label: 'Partial match', tone: 'amber' };
+  return { label: 'Low match', tone: 'rose' };
 }
 
 export function formatPercentageValue(value) {
