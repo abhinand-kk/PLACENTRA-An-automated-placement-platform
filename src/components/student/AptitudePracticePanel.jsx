@@ -24,7 +24,7 @@ import {
 } from '../../utils/aptitudeHelpers';
 import './AptitudePracticePanel.css';
 
-export default function AptitudePracticePanel({ isDemoMode = false }) {
+export default function AptitudePracticePanel({ isDemoMode = false, embedded = false }) {
   const [summary, setSummary] = useState(null);
   const [loadingSummary, setLoadingSummary] = useState(!isDemoMode);
 
@@ -196,7 +196,7 @@ export default function AptitudePracticePanel({ isDemoMode = false }) {
   });
 
   return (
-    <section className="dashboard-card-panel aptitude-panel" aria-labelledby="aptitude-heading">
+    <section className={`dashboard-card-panel aptitude-panel ${embedded ? 'prep-hub-embedded' : ''}`} aria-labelledby="aptitude-heading">
       <div className="panel-header apt-header">
         <div className="srs-header-left">
           <div className="srs-title-row">

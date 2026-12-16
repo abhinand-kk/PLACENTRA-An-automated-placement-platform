@@ -1,0 +1,151 @@
+.prep-hub-card {
+  margin-top: 24px;
+  padding: 0 !important;
+  overflow: hidden;
+  border: 1px solid #CBD5E1;
+  gap: 0 !important;
+}
+
+.prep-hub-top {
+  background: linear-gradient(135deg, #0A192F 0%, #162B4D 100%);
+  color: #FFFFFF;
+  padding: 18px 22px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
+.prep-hub-brand {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.prep-hub-title-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.prep-hub-title-row h3 {
+  margin: 0;
+  font-size: 16.5px;
+  font-weight: 800;
+  color: #FFFFFF;
+}
+
+.prep-hub-pill {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 10px;
+  border-radius: 9999px;
+  background: rgba(16, 185, 129, 0.22);
+  color: #6EE7B7;
+  border: 1px solid rgba(110, 231, 183, 0.35);
+}
+
+.prep-hub-subtitle {
+  margin: 0;
+  font-size: 12.5px;
+  color: #CBD5E1;
+}
+
+.prep-hub-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 16px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  background: rgba(255, 255, 255, 0.12);
+  color: #FFFFFF;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.prep-hub-toggle-btn:hover {
+  background: rgba(255, 255, 255, 0.22);
+  border-color: rgba(255, 255, 255, 0.45);
+}
+
+.prep-hub-tabs-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 12px 22px;
+  background: #F8FAFC;
+  border-bottom: 1px solid #E2E8F0;
+}
+
+.prep-hub-tab-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: 9px;
+  border: 1px solid #CBD5E1;
+  background: #FFFFFF;
+  color: #1E293B;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.prep-hub-tab-btn:hover {
+  border-color: #94A3B8;
+  background: #F1F5F9;
+}
+
+.prep-hub-tab-btn.active {
+  background: #0A192F;
+  color: #FFFFFF;
+  border-color: #0A192F;
+}
+
+.prep-hub-tab-badge {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 9999px;
+  background: #EEF2FF;
+  color: #4338CA;
+}
+
+.prep-hub-tab-btn.active .prep-hub-tab-badge {
+  background: rgba(16, 185, 129, 0.24);
+  color: #6EE7B7;
+}
+
+.prep-hub-body {
+  padding: 20px 22px;
+  background: #FFFFFF;
+}
+
+/* Strip outer card framing when children render embedded inside the hub */
+.prep-hub-embedded {
+  margin-top: 0 !important;
+  padding: 0 !important;
+  border: none !important;
+  box-shadow: none !important;
+  background: transparent !important;
+}
+
+@media (max-width: 760px) {
+  .prep-hub-top,
+  .prep-hub-tabs-row,
+  .prep-hub-body {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+
+  .prep-hub-tab-btn {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+}

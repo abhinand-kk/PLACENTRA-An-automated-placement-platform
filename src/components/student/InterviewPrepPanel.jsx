@@ -21,7 +21,7 @@ import {
 } from '../../utils/interviewPrepHelpers';
 import './InterviewPrepPanel.css';
 
-export default function InterviewPrepPanel({ jobs = [], publicJobs = [], isDemoMode = false }) {
+export default function InterviewPrepPanel({ jobs = [], publicJobs = [], isDemoMode = false, embedded = false }) {
   const [selectionMode, setSelectionMode] = useState(jobs.length > 0 || publicJobs.length > 0 ? 'job' : 'manual');
   const [selectedJobValue, setSelectedJobValue] = useState('');
   const [manualRole, setManualRole] = useState('Software Engineer');
@@ -153,7 +153,7 @@ export default function InterviewPrepPanel({ jobs = [], publicJobs = [], isDemoM
   const hasListedJobs = jobs.length > 0 || publicJobs.length > 0;
 
   return (
-    <section className="dashboard-card-panel interview-prep-panel" aria-labelledby="interview-prep-heading">
+    <section className={`dashboard-card-panel interview-prep-panel ${embedded ? 'prep-hub-embedded' : ''}`} aria-labelledby="interview-prep-heading">
       <div className="panel-header ip-header">
         <div className="srs-header-left">
           <div className="srs-title-row">

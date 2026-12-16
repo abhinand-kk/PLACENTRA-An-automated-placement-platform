@@ -31,10 +31,8 @@ import { useAuth } from '../../context/AuthContext';
 import api from '../../services/api';
 import ChangePasswordCard from '../common/ChangePasswordCard';
 import StudentResume from './StudentResume';
-import SmartResumeScore from './SmartResumeScore';
 import SkillGapModal from './SkillGapModal';
-import InterviewPrepPanel from './InterviewPrepPanel';
-import AptitudePracticePanel from './AptitudePracticePanel';
+import AICareerPrepHub from './AICareerPrepHub';
 import ExperienceSkillsSelector from '../common/ExperienceSkillsSelector';
 import DatePicker from '../common/DatePicker';
 import DemoModeBanner from '../common/DemoModeBanner';
@@ -982,18 +980,12 @@ export default function StudentDashboard({ initialTab = 'dashboard' }) {
               </div>
             </div>
 
-            <SmartResumeScore
-              isDemoMode={isDemoMode}
-              onGoToProfileEdit={() => navigate(isDemoMode ? '/student/profile/edit?demo=panel' : '/student/profile/edit')}
-            />
-
-            <InterviewPrepPanel
+            <AICareerPrepHub
               jobs={jobs}
               publicJobs={publicJobs}
               isDemoMode={isDemoMode}
+              onGoToProfileEdit={() => navigate(isDemoMode ? '/student/profile/edit?demo=panel' : '/student/profile/edit')}
             />
-
-            <AptitudePracticePanel isDemoMode={isDemoMode} />
             </>
           )}
 

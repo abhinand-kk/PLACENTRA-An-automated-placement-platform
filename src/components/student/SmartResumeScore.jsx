@@ -26,7 +26,7 @@ import {
 } from '../../utils/resumeScoreHelpers';
 import './SmartResumeScore.css';
 
-export default function SmartResumeScore({ isDemoMode = false, onGoToProfileEdit }) {
+export default function SmartResumeScore({ isDemoMode = false, onGoToProfileEdit, embedded = false }) {
   const [loadingInitial, setLoadingInitial] = useState(!isDemoMode);
   const [analyzing, setAnalyzing] = useState(false);
   const [error, setError] = useState('');
@@ -98,7 +98,7 @@ export default function SmartResumeScore({ isDemoMode = false, onGoToProfileEdit
 
   if (isDemoMode) {
     return (
-      <section className="dashboard-card-panel smart-resume-panel" aria-label="Smart Resume Score">
+      <section className={`dashboard-card-panel smart-resume-panel ${embedded ? 'prep-hub-embedded' : ''}`} aria-label="Smart Resume Score">
         <div className="panel-header">
           <div className="srs-header-left">
             <div className="srs-title-row">
@@ -150,7 +150,7 @@ export default function SmartResumeScore({ isDemoMode = false, onGoToProfileEdit
   const suggestions = Array.isArray(analysis?.improvement_suggestions) ? analysis.improvement_suggestions : [];
 
   return (
-    <section className="dashboard-card-panel smart-resume-panel" aria-label="Smart Resume Score">
+    <section className={`dashboard-card-panel smart-resume-panel ${embedded ? 'prep-hub-embedded' : ''}`} aria-label="Smart Resume Score">
       {/* Header */}
       <div className="panel-header" style={{ flexWrap: 'wrap', gap: '14px' }}>
         <div className="srs-header-left">
