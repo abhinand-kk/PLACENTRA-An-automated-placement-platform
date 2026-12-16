@@ -21,7 +21,8 @@ from .models import (
     StudentExperience,
     StudentDocument,
     ResumeAnalysis,
-    StudentResumeProfile
+    StudentResumeProfile,
+    SkillMatchAnalysis
 )
 from .serializers import (
     StudentProfileSerializer,
@@ -31,7 +32,8 @@ from .serializers import (
     StudentExperienceSerializer,
     StudentDocumentSerializer,
     ResumeAnalysisSerializer,
-    StudentResumeProfileSerializer
+    StudentResumeProfileSerializer,
+    SkillMatchAnalysisSerializer
 )
 from .resume_scorer import (
     ANALYSIS_DISCLAIMER,
@@ -42,6 +44,11 @@ from .resume_scorer import (
     extract_text_from_pdf,
     read_student_resume_bytes,
     sanitize_resume_text,
+)
+from .skill_matcher import (
+    compute_job_fingerprint,
+    compute_student_fingerprint,
+    run_skill_gap_analysis,
 )
 
 logger = logging.getLogger('placentra')
@@ -955,6 +962,118 @@ class StudentResumeAnalyzeView(APIView):
             logger.exception('Unexpected Smart Resume Score error analysis_id=%s student_id=%s', analysis.id, profile.id)
             return Response(
                 {'error': 'Unable to complete resume analysis right now. Please try again later.'},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
+
+
+class StudentSkillMatchView(APIView):
+    """
+    Phase 2: Skill-Gap Checker & Match Percentage endpoint.
+    Enforces student ownership, caches results by profile/resume/job fingerprints,
+    and automatically recalculates when inputs change.
+    """
+    permission_classes = [permissions.IsAuthenticated, IsStudentUser]
+
+    @staticmethod
+    def _resolve_job_target(job_id, public_job_id):
+        from jobs.models import Job, PublicReferenceJob
+
+        if bool(job_id) == bool(public_job_id):
+            return None, None, Response(
+                {'error': 'Provide exactly one of job_id or public_job_id.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if job_id is not None:
+            try:
+                jid = int(job_id)
+            except (TypeError, ValueError):
+                return None, None, Response({'error': 'Invalid job_id.'}, status=status.HTTP_400_BAD_REQUEST)
+            job_obj = (
+                Job.objects.select_related('recruiter')
+                .prefetch_related('target_job_roles', 'eligible_branches')
+                .filter(id=jid, status=Job.Status.OPEN, recruiter__approval_status='Approved')
+                .first()
+            )
+            if not job_obj:
+                return None, None, Response({'error': 'Job posting not found or unavailable.'}, status=status.HTTP_404_NOT_FOUND)
+            return job_obj, None, None
+
+        try:
+            pid = int(public_job_id)
+        except (TypeError, ValueError):
+            return None, None, Response({'error': 'Invalid public_job_id.'}, status=status.HTTP_400_BAD_REQUEST)
+        public_obj = PublicReferenceJob.objects.filter(id=pid, is_active=True).first()
+        if not public_obj:
+            return None, None, Response({'error': 'Verified reference job not found.'}, status=status.HTTP_404_NOT_FOUND)
+        return None, public_obj, None
+
+    def get(self, request):
+        profile = get_student_profile(request.user)
+        if not profile:
+            return Response({'error': 'Student profile not found.'}, status=status.HTTP_404_NOT_FOUND)
+
+        job_id = request.query_params.get('job_id')
+        public_job_id = request.query_params.get('public_job_id')
+        job_obj, public_obj, err_resp = self._resolve_job_target(job_id, public_job_id)
+        if err_resp is not None:
+            return err_resp
+
+        existing_qs = SkillMatchAnalysis.objects.filter(student=profile)
+        existing = (
+            existing_qs.filter(job=job_obj).first()
+            if job_obj is not None
+            else existing_qs.filter(public_job=public_obj).first()
+        )
+        if not existing:
+            return Response({'analysis': None, 'is_outdated': False}, status=status.HTTP_200_OK)
+
+        current_job_fp = compute_job_fingerprint(job=job_obj, public_job=public_obj)
+        doc = getattr(profile, 'documents', None)
+        # Lightweight freshness indicator without re-reading private file unless analyzing
+        current_resume_hash = existing.student_fingerprint if not (doc and getattr(doc, 'resume', None)) else ''
+        if current_resume_hash:
+            is_outdated = existing.job_fingerprint != current_job_fp
+        else:
+            latest_doc_fp = compute_student_fingerprint(profile)
+            is_outdated = (existing.job_fingerprint != current_job_fp) or (
+                not doc and existing.student_fingerprint != latest_doc_fp
+            )
+
+        return Response({
+            'analysis': SkillMatchAnalysisSerializer(existing).data,
+            'is_outdated': is_outdated,
+        }, status=status.HTTP_200_OK)
+
+    def post(self, request):
+        profile = get_student_profile(request.user)
+        if not profile:
+            return Response({'error': 'Student profile not found.'}, status=status.HTTP_404_NOT_FOUND)
+
+        data = request.data if isinstance(request.data, dict) else {}
+        job_obj, public_obj, err_resp = self._resolve_job_target(
+            data.get('job_id'),
+            data.get('public_job_id'),
+        )
+        if err_resp is not None:
+            return err_resp
+
+        force_refresh = bool(data.get('force_refresh', False))
+        try:
+            analysis, cached = run_skill_gap_analysis(
+                profile,
+                job=job_obj,
+                public_job=public_obj,
+                force_refresh=force_refresh,
+            )
+            return Response({
+                'cached': cached,
+                'analysis': SkillMatchAnalysisSerializer(analysis).data,
+            }, status=status.HTTP_200_OK)
+        except Exception:
+            logger.exception('Unexpected Skill-Gap matching error student_id=%s', profile.id)
+            return Response(
+                {'error': 'Unable to calculate job skill match right now. Please try again.'},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
 

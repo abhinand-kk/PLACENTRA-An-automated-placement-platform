@@ -905,6 +905,32 @@
 
 .job-split-cta {
   padding-top: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.btn-skill-match {
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 9px 14px;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #0a192f;
+  border: 1px solid #cbd5e1;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+  box-sizing: border-box;
+}
+
+.btn-skill-match:hover {
+  background: #f1f5f9;
+  border-color: #94a3b8;
 }
 
 .job-split-btn {

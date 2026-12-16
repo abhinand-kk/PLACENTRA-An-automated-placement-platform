@@ -205,3 +205,71 @@ class StudentResumeProfile(models.Model):
 
     def __str__(self):
         return f"ATS Resume Profile - {self.student}"
+
+
+class SkillMatchAnalysis(models.Model):
+    """Persists explainable skill-gap matching results per student and job/reference role."""
+
+    class MatchStatus(models.TextChoices):
+        COMPLETED = 'completed', 'Completed'
+        INSUFFICIENT_REQUIREMENTS = 'insufficient_requirements', 'Insufficient Requirements'
+        INCOMPLETE_PROFILE = 'incomplete_profile', 'Incomplete Profile'
+
+    student = models.ForeignKey(
+        StudentProfile,
+        on_delete=models.CASCADE,
+        related_name='skill_match_analyses'
+    )
+    job = models.ForeignKey(
+        'jobs.Job',
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name='skill_matches'
+    )
+    public_job = models.ForeignKey(
+        'jobs.PublicReferenceJob',
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name='skill_matches'
+    )
+    student_fingerprint = models.CharField(max_length=64, db_index=True)
+    job_fingerprint = models.CharField(max_length=64, db_index=True)
+    match_status = models.CharField(
+        max_length=40,
+        choices=MatchStatus.choices,
+        default=MatchStatus.COMPLETED,
+    )
+    overall_match_percentage = models.FloatField(null=True, blank=True)
+    required_match_percentage = models.FloatField(null=True, blank=True)
+    preferred_match_percentage = models.FloatField(null=True, blank=True)
+    text_similarity_score = models.FloatField(default=0.0)
+    matched_required_skills = models.JSONField(default=list, blank=True)
+    missing_required_skills = models.JSONField(default=list, blank=True)
+    matched_preferred_skills = models.JSONField(default=list, blank=True)
+    missing_preferred_skills = models.JSONField(default=list, blank=True)
+    identified_student_skills = models.JSONField(default=list, blank=True)
+    recommendations = models.JSONField(default=list, blank=True)
+    explanation = models.JSONField(default=dict, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-updated_at']
+        constraints = [
+            models.UniqueConstraint(
+                fields=['student', 'job'],
+                condition=Q(job__isnull=False),
+                name='uniq_skill_match_student_job',
+            ),
+            models.UniqueConstraint(
+                fields=['student', 'public_job'],
+                condition=Q(public_job__isnull=False),
+                name='uniq_skill_match_student_public_job',
+            ),
+        ]
+
+    def __str__(self):
+        target = self.job or self.public_job
+        return f"SkillMatch ({self.match_status}) - {self.student} -> {target}"

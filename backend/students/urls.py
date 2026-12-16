@@ -17,7 +17,8 @@ from .views import (
     StudentResumeDownloadView,
     StudentResumeAnalyzeView,
     StudentResumeScoreLatestView,
-    StudentResumeScoreHistoryView
+    StudentResumeScoreHistoryView,
+    StudentSkillMatchView
 )
 
 urlpatterns = [
@@ -39,5 +40,6 @@ urlpatterns = [
     path('resume/analyze/', StudentResumeAnalyzeView.as_view(), name='student-resume-analyze'),
     path('resume/score/', StudentResumeScoreLatestView.as_view(), name='student-resume-score-latest'),
     path('resume/score/history/', StudentResumeScoreHistoryView.as_view(), name='student-resume-score-history'),
+    path('skill-match/', StudentSkillMatchView.as_view(), name='student-skill-match'),
 ]
 

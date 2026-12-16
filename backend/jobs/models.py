@@ -33,6 +33,8 @@ class Job(models.Model):
     work_mode = models.ForeignKey(WorkMode, on_delete=models.RESTRICT)
     campus_visit_required = models.BooleanField(default=True)
     location = models.CharField(max_length=255)
+    required_skills = models.JSONField(default=list, blank=True)
+    preferred_skills = models.JSONField(default=list, blank=True)
     status = models.CharField(
         max_length=20,
         choices=Status.choices,

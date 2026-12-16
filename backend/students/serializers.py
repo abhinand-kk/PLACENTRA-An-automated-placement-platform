@@ -7,7 +7,8 @@ from .models import (
     StudentExperience,
     StudentDocument,
     ResumeAnalysis,
-    StudentResumeProfile
+    StudentResumeProfile,
+    SkillMatchAnalysis
 )
 from .resume_scorer import ANALYSIS_DISCLAIMER
 from master_data.serializers import ProgramSerializer, BranchSerializer, QualificationTypeSerializer, EmploymentTypeSerializer
@@ -380,3 +381,48 @@ class StudentResumeProfileSerializer(serializers.ModelSerializer):
             if text:
                 cleaned.append(text[:500])
         return cleaned[:25]
+
+
+class SkillMatchAnalysisSerializer(serializers.ModelSerializer):
+    """Serializes persisted explainable skill-gap analysis without exposing private resume URLs."""
+    job_title = serializers.SerializerMethodField()
+    company_name = serializers.SerializerMethodField()
+
+    class Meta:
+        model = SkillMatchAnalysis
+        fields = (
+            'id',
+            'job',
+            'public_job',
+            'job_title',
+            'company_name',
+            'match_status',
+            'overall_match_percentage',
+            'required_match_percentage',
+            'preferred_match_percentage',
+            'text_similarity_score',
+            'matched_required_skills',
+            'missing_required_skills',
+            'matched_preferred_skills',
+            'missing_preferred_skills',
+            'identified_student_skills',
+            'recommendations',
+            'explanation',
+            'created_at',
+            'updated_at',
+        )
+        read_only_fields = fields
+
+    def get_job_title(self, obj):
+        if obj.job:
+            return obj.job.job_title
+        if obj.public_job:
+            return obj.public_job.job_title
+        return ''
+
+    def get_company_name(self, obj):
+        if obj.job and getattr(obj.job, 'recruiter', None):
+            return obj.job.recruiter.company_name
+        if obj.public_job:
+            return obj.public_job.company_name
+        return ''

@@ -24,13 +24,15 @@ import {
   MapPin,
   Clock,
   ArrowRight,
-  CheckCircle2
+  CheckCircle2,
+  Target
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import api from '../../services/api';
 import ChangePasswordCard from '../common/ChangePasswordCard';
 import StudentResume from './StudentResume';
 import SmartResumeScore from './SmartResumeScore';
+import SkillGapModal from './SkillGapModal';
 import ExperienceSkillsSelector from '../common/ExperienceSkillsSelector';
 import DatePicker from '../common/DatePicker';
 import DemoModeBanner from '../common/DemoModeBanner';
@@ -52,6 +54,7 @@ export default function StudentDashboard({ initialTab = 'dashboard' }) {
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
 
   const [selectedDrive, setSelectedDrive] = useState(null);
+  const [skillMatchTarget, setSkillMatchTarget] = useState(null);
 
   // Experience Modal States
   const [showExpModal, setShowExpModal] = useState(false);
@@ -1510,6 +1513,14 @@ export default function StudentDashboard({ initialTab = 'dashboard' }) {
                                     Apply Now
                                   </button>
                                 )}
+                                <button
+                                  type="button"
+                                  className="btn-skill-match"
+                                  onClick={() => setSkillMatchTarget({ type: 'job', item: job })}
+                                >
+                                  <Target size={14} />
+                                  <span>Analyse Job Match</span>
+                                </button>
                               </div>
                             </div>
                           </div>
@@ -1666,6 +1677,14 @@ export default function StudentDashboard({ initialTab = 'dashboard' }) {
                                   <span>Apply on Official Portal</span>
                                   <ExternalLink size={14} />
                                 </a>
+                                <button
+                                  type="button"
+                                  className="btn-skill-match"
+                                  onClick={() => setSkillMatchTarget({ type: 'public_job', item: refJob })}
+                                >
+                                  <Target size={14} />
+                                  <span>Analyse Job Match</span>
+                                </button>
                               </div>
                             </div>
                           </div>
@@ -2166,6 +2185,14 @@ export default function StudentDashboard({ initialTab = 'dashboard' }) {
             </form>
           </div>
         </div>
+      )}
+
+      {skillMatchTarget && (
+        <SkillGapModal
+          target={skillMatchTarget}
+          isDemoMode={isDemoMode}
+          onClose={() => setSkillMatchTarget(null)}
+        />
       )}
     </div>
   );

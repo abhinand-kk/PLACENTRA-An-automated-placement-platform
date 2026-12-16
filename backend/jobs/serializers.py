@@ -27,6 +27,16 @@ class JobSerializer(serializers.ModelSerializer):
     work_mode = serializers.PrimaryKeyRelatedField(queryset=WorkMode.objects.all(), required=False, allow_null=True)
     work_mode_detail = WorkModeSerializer(source='work_mode', read_only=True)
     expected_hiring_month = serializers.CharField(max_length=50, required=False, allow_blank=True, default='Immediate')
+    required_skills = serializers.ListField(
+        child=serializers.CharField(max_length=100),
+        required=False,
+        default=list,
+    )
+    preferred_skills = serializers.ListField(
+        child=serializers.CharField(max_length=100),
+        required=False,
+        default=list,
+    )
 
     class Meta:
         model = Job
@@ -37,7 +47,8 @@ class JobSerializer(serializers.ModelSerializer):
             'eligible_branches', 'eligible_branches_detail', 'minimum_cgpa',
             'maximum_active_backlogs', 'expected_hiring_month', 'application_deadline',
             'expected_students', 'package_lpa', 'work_mode', 'work_mode_detail',
-            'campus_visit_required', 'location', 'status', 'created_at', 'updated_at'
+            'campus_visit_required', 'location', 'required_skills', 'preferred_skills',
+            'status', 'created_at', 'updated_at'
         )
         read_only_fields = ('id', 'recruiter', 'created_at', 'updated_at')
 
