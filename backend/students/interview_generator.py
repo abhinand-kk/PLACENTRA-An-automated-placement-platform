@@ -310,6 +310,7 @@ def _generate_with_gemini(
         GeminiInterviewQuestionSet,
         temperature=0.35,
         max_output_tokens=MAX_INTERVIEW_OUTPUT_TOKENS,
+        timeout_ms_override=20000,
     )
 
     try:

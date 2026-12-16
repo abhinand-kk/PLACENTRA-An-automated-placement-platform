@@ -514,12 +514,14 @@ def _call_gemini_structured(
     schema_cls,
     temperature: float = 0.2,
     max_output_tokens: int | None = None,
+    timeout_ms_override: int | None = None,
 ):
     """Shared Gemini API caller with centralized error and timeout mapping."""
     api_key, model_name, timeout_ms = _get_gemini_settings()
+    effective_timeout_ms = min(timeout_ms, timeout_ms_override) if timeout_ms_override else timeout_ms
     client = genai.Client(
         api_key=api_key,
-        http_options=types.HttpOptions(timeout=timeout_ms),
+        http_options=types.HttpOptions(timeout=effective_timeout_ms),
     )
     config_kwargs: dict[str, Any] = {
         'system_instruction': system_instruction,

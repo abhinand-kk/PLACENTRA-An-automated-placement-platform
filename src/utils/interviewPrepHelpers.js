@@ -52,9 +52,19 @@ export function extractInterviewPrepError(err) {
   if (status === 429) {
     return 'You have reached the hourly interview generation limit. Please wait a bit before generating again.';
   }
+  if (status === 502 || status === 503 || status === 504) {
+    return 'Interview service is temporarily busy or restarting. Please wait a few seconds and click Retry.';
+  }
   if (data && typeof data === 'object') {
     if (typeof data.error === 'string' && data.error.trim()) return data.error;
     if (typeof data.detail === 'string' && data.detail.trim()) return data.detail;
+    if (typeof data.message === 'string' && data.message.trim()) return data.message;
+    if (data.errors && typeof data.errors.detail === 'string' && data.errors.detail.trim()) {
+      return data.errors.detail;
+    }
+  }
+  if (status === 404) {
+    return 'Interview generation endpoint is still deploying or unavailable. Please retry in a moment.';
   }
   if (err.code === 'ECONNABORTED') {
     return 'Interview generation timed out. Please try again.';

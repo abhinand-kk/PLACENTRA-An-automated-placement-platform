@@ -104,6 +104,14 @@ test('AI Interview Prep - Error Extraction Handles Throttle 429, Validation, and
     'Invalid interview generation parameters.'
   );
   assert.equal(
+    extractInterviewPrepError({ response: { status: 500, data: { message: 'An internal server error occurred.' } } }),
+    'An internal server error occurred.'
+  );
+  assert.equal(
+    extractInterviewPrepError({ response: { status: 502, data: '<html>502 Bad Gateway</html>' } }),
+    'Interview service is temporarily busy or restarting. Please wait a few seconds and click Retry.'
+  );
+  assert.equal(
     extractInterviewPrepError({ code: 'ECONNABORTED' }),
     'Interview generation timed out. Please try again.'
   );
