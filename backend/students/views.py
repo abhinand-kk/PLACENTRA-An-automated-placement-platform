@@ -24,7 +24,8 @@ from .models import (
     ResumeAnalysis,
     StudentResumeProfile,
     SkillMatchAnalysis,
-    InterviewPrepSession
+    InterviewPrepSession,
+    AptitudeTestAttempt
 )
 from .serializers import (
     StudentProfileSerializer,
@@ -37,7 +38,16 @@ from .serializers import (
     StudentResumeProfileSerializer,
     SkillMatchAnalysisSerializer,
     InterviewPrepGenerateInputSerializer,
-    InterviewPrepSessionSerializer
+    InterviewPrepSessionSerializer,
+    AptitudeStartInputSerializer,
+    AptitudeSubmitInputSerializer
+)
+from .aptitude_service import (
+    AptitudeServiceError,
+    build_attempt_detail_payload,
+    get_student_aptitude_summary,
+    start_aptitude_attempt,
+    submit_aptitude_attempt,
 )
 from .resume_scorer import (
     ANALYSIS_DISCLAIMER,
@@ -1243,4 +1253,101 @@ class InterviewPrepSessionRegenerateView(APIView):
                 {'error': 'Unable to regenerate interview questions right now. Please try again.'},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
+
+
+class AptitudeSummaryView(APIView):
+    """Retrieve the authenticated student's private aptitude analytics, weak topics, and history."""
+    permission_classes = [permissions.IsAuthenticated, IsStudentUser]
+
+    def get(self, request):
+        profile = get_student_profile(request.user)
+        if not profile:
+            return Response({'error': 'Student profile not found.'}, status=status.HTTP_404_NOT_FOUND)
+
+        summary = get_student_aptitude_summary(profile)
+        return Response(summary, status=status.HTTP_200_OK)
+
+
+class AptitudeStartView(APIView):
+    """Assemble and start a timed aptitude test without leaking answer keys."""
+    permission_classes = [permissions.IsAuthenticated, IsStudentUser]
+
+    def post(self, request):
+        profile = get_student_profile(request.user)
+        if not profile:
+            return Response({'error': 'Student profile not found.'}, status=status.HTTP_404_NOT_FOUND)
+
+        serializer = AptitudeStartInputSerializer(data=request.data)
+        if not serializer.is_valid():
+            return Response(
+                {'error': 'Invalid aptitude test configuration.', 'details': serializer.errors},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        data = serializer.validated_data
+        try:
+            attempt = start_aptitude_attempt(
+                profile,
+                mode=data['mode'],
+                categories=data['categories'],
+                difficulty=data['difficulty'],
+                question_count=data['question_count'],
+                target_topics=data.get('target_topics'),
+            )
+            return Response(build_attempt_detail_payload(attempt), status=status.HTTP_201_CREATED)
+        except AptitudeServiceError as exc:
+            return Response({'error': exc.message}, status=exc.status_code)
+        except Exception:
+            logger.exception('Unexpected error starting aptitude attempt for student_id=%s', profile.id)
+            return Response(
+                {'error': 'Unable to start aptitude test right now. Please try again.'},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
+
+
+class AptitudeAttemptSubmitView(APIView):
+    """Grade an owned in-progress aptitude test strictly on the backend and compute improvement advice."""
+    permission_classes = [permissions.IsAuthenticated, IsStudentUser]
+
+    def post(self, request, pk):
+        profile = get_student_profile(request.user)
+        if not profile:
+            return Response({'error': 'Student profile not found.'}, status=status.HTTP_404_NOT_FOUND)
+
+        attempt = get_object_or_404(AptitudeTestAttempt, pk=pk, student=profile)
+        serializer = AptitudeSubmitInputSerializer(data=request.data)
+        if not serializer.is_valid():
+            return Response(
+                {'error': 'Invalid answer submission payload.', 'details': serializer.errors},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        try:
+            completed = submit_aptitude_attempt(
+                attempt,
+                submitted_answers=serializer.validated_data.get('answers', {}),
+                duration_seconds=serializer.validated_data.get('duration_seconds', 0),
+            )
+            return Response(build_attempt_detail_payload(completed), status=status.HTTP_200_OK)
+        except AptitudeServiceError as exc:
+            return Response({'error': exc.message}, status=exc.status_code)
+        except Exception:
+            logger.exception('Unexpected error submitting aptitude attempt_id=%s student_id=%s', pk, profile.id)
+            return Response(
+                {'error': 'Unable to submit aptitude test right now. Please try again.'},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
+
+
+class AptitudeAttemptDetailView(APIView):
+    """Retrieve a single owned aptitude test attempt (solutions included only after completion)."""
+    permission_classes = [permissions.IsAuthenticated, IsStudentUser]
+
+    def get(self, request, pk):
+        profile = get_student_profile(request.user)
+        if not profile:
+            return Response({'error': 'Student profile not found.'}, status=status.HTTP_404_NOT_FOUND)
+
+        attempt = get_object_or_404(AptitudeTestAttempt, pk=pk, student=profile)
+        return Response(build_attempt_detail_payload(attempt), status=status.HTTP_200_OK)
 

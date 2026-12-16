@@ -9,7 +9,8 @@ from .models import (
     ResumeAnalysis,
     StudentResumeProfile,
     SkillMatchAnalysis,
-    InterviewPrepSession
+    InterviewPrepSession,
+    AptitudeTestAttempt
 )
 from .resume_scorer import ANALYSIS_DISCLAIMER
 from master_data.serializers import ProgramSerializer, BranchSerializer, QualificationTypeSerializer, EmploymentTypeSerializer
@@ -512,3 +513,41 @@ class InterviewPrepSessionSerializer(serializers.ModelSerializer):
                 'company_name': obj.public_job.company_name,
             }
         return None
+
+
+class AptitudeStartInputSerializer(serializers.Serializer):
+    """Validates student configuration when starting an aptitude practice test."""
+    mode = serializers.ChoiceField(choices=('practice', 'weak_topics', 'mock'), default='practice')
+    categories = serializers.ListField(
+        child=serializers.ChoiceField(choices=('Quantitative', 'Logical', 'Verbal', 'Technical')),
+        required=False,
+        default=lambda: ['Quantitative', 'Logical', 'Verbal', 'Technical'],
+    )
+    difficulty = serializers.ChoiceField(choices=('Easy', 'Medium', 'Hard', 'Mixed'), default='Mixed')
+    question_count = serializers.IntegerField(min_value=1, max_value=20, default=10)
+    target_topics = serializers.ListField(
+        child=serializers.CharField(max_length=80),
+        required=False,
+        default=list,
+    )
+
+    def validate_categories(self, value):
+        deduped = []
+        seen = set()
+        for item in value:
+            if item not in seen:
+                seen.add(item)
+                deduped.append(item)
+        if not deduped:
+            raise serializers.ValidationError('Select at least one aptitude category.')
+        return deduped
+
+
+class AptitudeSubmitInputSerializer(serializers.Serializer):
+    """Validates submitted MCQ answers and elapsed duration for server-side grading."""
+    answers = serializers.DictField(
+        child=serializers.CharField(allow_blank=True, max_length=5),
+        required=False,
+        default=dict,
+    )
+    duration_seconds = serializers.IntegerField(min_value=0, max_value=7200, default=0)

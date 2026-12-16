@@ -22,7 +22,11 @@ from .views import (
     InterviewPrepGenerateView,
     InterviewPrepSessionListView,
     InterviewPrepSessionDetailView,
-    InterviewPrepSessionRegenerateView
+    InterviewPrepSessionRegenerateView,
+    AptitudeSummaryView,
+    AptitudeStartView,
+    AptitudeAttemptSubmitView,
+    AptitudeAttemptDetailView
 )
 
 urlpatterns = [
@@ -49,5 +53,9 @@ urlpatterns = [
     path('interview-prep/sessions/', InterviewPrepSessionListView.as_view(), name='student-interview-prep-sessions'),
     path('interview-prep/sessions/<int:pk>/', InterviewPrepSessionDetailView.as_view(), name='student-interview-prep-detail'),
     path('interview-prep/sessions/<int:pk>/regenerate/', InterviewPrepSessionRegenerateView.as_view(), name='student-interview-prep-regenerate'),
+    path('aptitude/summary/', AptitudeSummaryView.as_view(), name='student-aptitude-summary'),
+    path('aptitude/start/', AptitudeStartView.as_view(), name='student-aptitude-start'),
+    path('aptitude/attempts/<int:pk>/submit/', AptitudeAttemptSubmitView.as_view(), name='student-aptitude-submit'),
+    path('aptitude/attempts/<int:pk>/', AptitudeAttemptDetailView.as_view(), name='student-aptitude-detail'),
 ]
 

@@ -351,3 +351,91 @@ class InterviewPrepSession(models.Model):
 
     def __str__(self):
         return f"InterviewPrep ({self.selected_job_role}, {self.generation_source}) - {self.student}"
+
+
+class AptitudeQuestion(models.Model):
+    """Curated, verified MCQ bank for student aptitude practice and assessment."""
+
+    class Category(models.TextChoices):
+        QUANTITATIVE = 'Quantitative', 'Quantitative'
+        LOGICAL = 'Logical', 'Logical'
+        VERBAL = 'Verbal', 'Verbal'
+        TECHNICAL = 'Technical', 'Technical'
+
+    class Difficulty(models.TextChoices):
+        EASY = 'Easy', 'Easy'
+        MEDIUM = 'Medium', 'Medium'
+        HARD = 'Hard', 'Hard'
+
+    class OptionChoice(models.TextChoices):
+        A = 'A', 'A'
+        B = 'B', 'B'
+        C = 'C', 'C'
+        D = 'D', 'D'
+
+    question_text = models.TextField(unique=True)
+    category = models.CharField(max_length=25, choices=Category.choices, db_index=True)
+    topic = models.CharField(max_length=80, db_index=True)
+    difficulty = models.CharField(max_length=15, choices=Difficulty.choices, db_index=True)
+    option_a = models.CharField(max_length=400)
+    option_b = models.CharField(max_length=400)
+    option_c = models.CharField(max_length=400)
+    option_d = models.CharField(max_length=400)
+    correct_option = models.CharField(max_length=1, choices=OptionChoice.choices)
+    explanation = models.TextField()
+    is_active = models.BooleanField(default=True, db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['category', 'topic', 'difficulty', 'id']
+
+    def __str__(self):
+        return f"[{self.category}/{self.topic}/{self.difficulty}] {self.question_text[:60]}"
+
+
+class AptitudeTestAttempt(models.Model):
+    """Persisted aptitude practice test attempt, score breakdown, and weak-area plan."""
+
+    class Mode(models.TextChoices):
+        PRACTICE = 'practice', 'Practice Test'
+        WEAK_TOPICS = 'weak_topics', 'Weak Topics Drill'
+        MOCK = 'mock', 'Full Mock Test'
+
+    class Status(models.TextChoices):
+        IN_PROGRESS = 'in_progress', 'In Progress'
+        COMPLETED = 'completed', 'Completed'
+
+    student = models.ForeignKey(
+        StudentProfile,
+        on_delete=models.CASCADE,
+        related_name='aptitude_attempts'
+    )
+    mode = models.CharField(max_length=20, choices=Mode.choices, default=Mode.PRACTICE)
+    selected_categories = models.JSONField(default=list)
+    target_topics = models.JSONField(default=list, blank=True)
+    difficulty = models.CharField(max_length=15, default='Mixed')
+    question_count = models.PositiveSmallIntegerField(default=10)
+    time_limit_seconds = models.PositiveIntegerField(default=900)
+    status = models.CharField(
+        max_length=20,
+        choices=Status.choices,
+        default=Status.IN_PROGRESS,
+        db_index=True,
+    )
+    question_ids = models.JSONField(default=list)
+    answers = models.JSONField(default=dict, blank=True)
+    score_obtained = models.PositiveSmallIntegerField(default=0)
+    total_questions = models.PositiveSmallIntegerField(default=0)
+    accuracy_percentage = models.FloatField(default=0.0)
+    topic_breakdown = models.JSONField(default=list, blank=True)
+    weak_topics = models.JSONField(default=list, blank=True)
+    improvement_plan = models.JSONField(default=list, blank=True)
+    started_at = models.DateTimeField(auto_now_add=True)
+    submitted_at = models.DateTimeField(null=True, blank=True)
+    duration_seconds = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ['-started_at']
+
+    def __str__(self):
+        return f"AptitudeAttempt ({self.status}, {self.accuracy_percentage}%) - {self.student}"
