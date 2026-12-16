@@ -18,7 +18,11 @@ from .views import (
     StudentResumeAnalyzeView,
     StudentResumeScoreLatestView,
     StudentResumeScoreHistoryView,
-    StudentSkillMatchView
+    StudentSkillMatchView,
+    InterviewPrepGenerateView,
+    InterviewPrepSessionListView,
+    InterviewPrepSessionDetailView,
+    InterviewPrepSessionRegenerateView
 )
 
 urlpatterns = [
@@ -41,5 +45,9 @@ urlpatterns = [
     path('resume/score/', StudentResumeScoreLatestView.as_view(), name='student-resume-score-latest'),
     path('resume/score/history/', StudentResumeScoreHistoryView.as_view(), name='student-resume-score-history'),
     path('skill-match/', StudentSkillMatchView.as_view(), name='student-skill-match'),
+    path('interview-prep/generate/', InterviewPrepGenerateView.as_view(), name='student-interview-prep-generate'),
+    path('interview-prep/sessions/', InterviewPrepSessionListView.as_view(), name='student-interview-prep-sessions'),
+    path('interview-prep/sessions/<int:pk>/', InterviewPrepSessionDetailView.as_view(), name='student-interview-prep-detail'),
+    path('interview-prep/sessions/<int:pk>/regenerate/', InterviewPrepSessionRegenerateView.as_view(), name='student-interview-prep-regenerate'),
 ]
 

@@ -8,6 +8,7 @@ from rest_framework import status, permissions
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
+from rest_framework.throttling import UserRateThrottle
 from django.shortcuts import get_object_or_404
 from django.conf import settings
 from django.db import IntegrityError, transaction
@@ -22,7 +23,8 @@ from .models import (
     StudentDocument,
     ResumeAnalysis,
     StudentResumeProfile,
-    SkillMatchAnalysis
+    SkillMatchAnalysis,
+    InterviewPrepSession
 )
 from .serializers import (
     StudentProfileSerializer,
@@ -33,7 +35,9 @@ from .serializers import (
     StudentDocumentSerializer,
     ResumeAnalysisSerializer,
     StudentResumeProfileSerializer,
-    SkillMatchAnalysisSerializer
+    SkillMatchAnalysisSerializer,
+    InterviewPrepGenerateInputSerializer,
+    InterviewPrepSessionSerializer
 )
 from .resume_scorer import (
     ANALYSIS_DISCLAIMER,
@@ -50,6 +54,7 @@ from .skill_matcher import (
     compute_student_fingerprint,
     run_skill_gap_analysis,
 )
+from .interview_generator import generate_and_persist_interview_session
 
 logger = logging.getLogger('placentra')
 
@@ -1074,6 +1079,168 @@ class StudentSkillMatchView(APIView):
             logger.exception('Unexpected Skill-Gap matching error student_id=%s', profile.id)
             return Response(
                 {'error': 'Unable to calculate job skill match right now. Please try again.'},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
+
+
+class InterviewPrepRateThrottle(UserRateThrottle):
+    scope = 'interview_prep'
+
+    def get_rate(self):
+        return getattr(settings, 'INTERVIEW_PREP_THROTTLE_RATE', '20/hour')
+
+
+def _resolve_interview_job_target(job_id, public_job_id):
+    """Validate optional job/public_job existence and student visibility."""
+    from jobs.models import Job, PublicReferenceJob
+
+    if job_id is not None:
+        job_obj = (
+            Job.objects.select_related('recruiter')
+            .prefetch_related('target_job_roles', 'eligible_branches')
+            .filter(id=job_id, status=Job.Status.OPEN, recruiter__approval_status='Approved')
+            .first()
+        )
+        if not job_obj:
+            return None, None, Response(
+                {'error': 'Selected job posting not found or is no longer open.'},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        return job_obj, None, None
+
+    if public_job_id is not None:
+        public_obj = PublicReferenceJob.objects.filter(id=public_job_id, is_active=True).first()
+        if not public_obj:
+            return None, None, Response(
+                {'error': 'Selected verified reference job not found.'},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        return None, public_obj, None
+
+    return None, None, None
+
+
+class InterviewPrepGenerateView(APIView):
+    """Generate a personalised set of interview questions for the authenticated student."""
+    permission_classes = [permissions.IsAuthenticated, IsStudentUser]
+    throttle_classes = [InterviewPrepRateThrottle]
+
+    def post(self, request):
+        profile = get_student_profile(request.user)
+        if not profile:
+            return Response({'error': 'Student profile not found.'}, status=status.HTTP_404_NOT_FOUND)
+
+        serializer = InterviewPrepGenerateInputSerializer(data=request.data)
+        if not serializer.is_valid():
+            return Response(
+                {'error': 'Invalid interview generation parameters.', 'details': serializer.errors},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        data = serializer.validated_data
+        job_obj, public_obj, err_resp = _resolve_interview_job_target(
+            data.get('job_id'),
+            data.get('public_job_id'),
+        )
+        if err_resp is not None:
+            return err_resp
+
+        try:
+            session = generate_and_persist_interview_session(
+                profile,
+                job=job_obj,
+                public_job=public_obj,
+                manual_role=data.get('job_role', ''),
+                categories=data['categories'],
+                difficulty=data['difficulty'],
+                question_count=data['question_count'],
+            )
+            return Response(InterviewPrepSessionSerializer(session).data, status=status.HTTP_201_CREATED)
+        except Exception:
+            logger.exception('Unexpected error generating interview questions for student_id=%s', profile.id)
+            return Response(
+                {'error': 'Unable to generate interview questions right now. Please try again.'},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
+
+
+class InterviewPrepSessionListView(APIView):
+    """List the authenticated student's own generated interview preparation sessions."""
+    permission_classes = [permissions.IsAuthenticated, IsStudentUser]
+
+    def get(self, request):
+        profile = get_student_profile(request.user)
+        if not profile:
+            return Response({'error': 'Student profile not found.'}, status=status.HTTP_404_NOT_FOUND)
+
+        sessions = (
+            InterviewPrepSession.objects.select_related('job__recruiter', 'public_job')
+            .filter(student=profile)[:15]
+        )
+        return Response({
+            'sessions': InterviewPrepSessionSerializer(sessions, many=True).data,
+        }, status=status.HTTP_200_OK)
+
+
+class InterviewPrepSessionDetailView(APIView):
+    """Retrieve a specific interview session strictly owned by the authenticated student."""
+    permission_classes = [permissions.IsAuthenticated, IsStudentUser]
+
+    def get(self, request, pk):
+        profile = get_student_profile(request.user)
+        if not profile:
+            return Response({'error': 'Student profile not found.'}, status=status.HTTP_404_NOT_FOUND)
+
+        session = get_object_or_404(
+            InterviewPrepSession.objects.select_related('job__recruiter', 'public_job'),
+            pk=pk,
+            student=profile,
+        )
+        return Response(InterviewPrepSessionSerializer(session).data, status=status.HTTP_200_OK)
+
+
+class InterviewPrepSessionRegenerateView(APIView):
+    """Regenerate fresh questions for an existing owned session, avoiding prior prompts."""
+    permission_classes = [permissions.IsAuthenticated, IsStudentUser]
+    throttle_classes = [InterviewPrepRateThrottle]
+
+    def post(self, request, pk):
+        profile = get_student_profile(request.user)
+        if not profile:
+            return Response({'error': 'Student profile not found.'}, status=status.HTTP_404_NOT_FOUND)
+
+        prev_session = get_object_or_404(InterviewPrepSession, pk=pk, student=profile)
+        prior_texts = [
+            str(q.get('question_text') or '')
+            for q in (prev_session.questions or [])
+            if isinstance(q, dict) and q.get('question_text')
+        ]
+
+        job_obj = prev_session.job
+        public_obj = prev_session.public_job
+        if job_obj and (job_obj.status != 'Open' or getattr(job_obj.recruiter, 'approval_status', '') != 'Approved'):
+            job_obj = None
+        if public_obj and not public_obj.is_active:
+            public_obj = None
+
+        manual_role = '' if (job_obj or public_obj) else prev_session.selected_job_role
+
+        try:
+            new_session = generate_and_persist_interview_session(
+                profile,
+                job=job_obj,
+                public_job=public_obj,
+                manual_role=manual_role,
+                categories=prev_session.categories or ['Technical', 'HR'],
+                difficulty=prev_session.difficulty or 'Medium',
+                question_count=prev_session.question_count or 8,
+                avoid_questions=prior_texts,
+            )
+            return Response(InterviewPrepSessionSerializer(new_session).data, status=status.HTTP_201_CREATED)
+        except Exception:
+            logger.exception('Unexpected error regenerating interview session_id=%s student_id=%s', pk, profile.id)
+            return Response(
+                {'error': 'Unable to regenerate interview questions right now. Please try again.'},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
 

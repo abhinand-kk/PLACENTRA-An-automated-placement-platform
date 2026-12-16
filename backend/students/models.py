@@ -273,3 +273,81 @@ class SkillMatchAnalysis(models.Model):
     def __str__(self):
         target = self.job or self.public_job
         return f"SkillMatch ({self.match_status}) - {self.student} -> {target}"
+
+
+class FallbackInterviewQuestion(models.Model):
+    """Curated PostgreSQL fallback question bank used when Gemini is unavailable."""
+
+    class Category(models.TextChoices):
+        TECHNICAL = 'Technical', 'Technical'
+        PROJECT = 'Project-Based', 'Project-Based'
+        HR = 'HR', 'HR'
+        BEHAVIOURAL = 'Behavioural', 'Behavioural'
+
+    class Difficulty(models.TextChoices):
+        EASY = 'Easy', 'Easy'
+        MEDIUM = 'Medium', 'Medium'
+        HARD = 'Hard', 'Hard'
+
+    question_text = models.TextField(unique=True)
+    category = models.CharField(max_length=25, choices=Category.choices, db_index=True)
+    difficulty = models.CharField(max_length=15, choices=Difficulty.choices, db_index=True)
+    related_skill = models.CharField(max_length=100, blank=True, db_index=True)
+    target_role = models.CharField(max_length=120, blank=True, default='General', db_index=True)
+    context_hint = models.CharField(max_length=300, blank=True)
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['category', 'difficulty', 'id']
+
+    def __str__(self):
+        return f"[{self.category}/{self.difficulty}] {self.question_text[:60]}"
+
+
+class InterviewPrepSession(models.Model):
+    """Persisted interview preparation question set owned by a single student."""
+
+    class GenerationSource(models.TextChoices):
+        GEMINI = 'gemini', 'Gemini AI'
+        FALLBACK = 'fallback', 'Fallback Question Bank'
+
+    student = models.ForeignKey(
+        StudentProfile,
+        on_delete=models.CASCADE,
+        related_name='interview_prep_sessions'
+    )
+    job = models.ForeignKey(
+        'jobs.Job',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='interview_prep_sessions'
+    )
+    public_job = models.ForeignKey(
+        'jobs.PublicReferenceJob',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='interview_prep_sessions'
+    )
+    selected_job_role = models.CharField(max_length=255)
+    categories = models.JSONField(default=list)
+    difficulty = models.CharField(max_length=15)
+    question_count = models.PositiveSmallIntegerField(default=5)
+    questions = models.JSONField(default=list)
+    generation_source = models.CharField(
+        max_length=20,
+        choices=GenerationSource.choices,
+        default=GenerationSource.GEMINI
+    )
+    fallback_reason = models.CharField(max_length=300, blank=True)
+    model_name = models.CharField(max_length=100, blank=True)
+    personalisation_summary = models.JSONField(default=dict, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f"InterviewPrep ({self.selected_job_role}, {self.generation_source}) - {self.student}"

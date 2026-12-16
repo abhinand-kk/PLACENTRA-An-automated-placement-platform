@@ -33,6 +33,7 @@ import ChangePasswordCard from '../common/ChangePasswordCard';
 import StudentResume from './StudentResume';
 import SmartResumeScore from './SmartResumeScore';
 import SkillGapModal from './SkillGapModal';
+import InterviewPrepPanel from './InterviewPrepPanel';
 import ExperienceSkillsSelector from '../common/ExperienceSkillsSelector';
 import DatePicker from '../common/DatePicker';
 import DemoModeBanner from '../common/DemoModeBanner';
@@ -983,6 +984,12 @@ export default function StudentDashboard({ initialTab = 'dashboard' }) {
             <SmartResumeScore
               isDemoMode={isDemoMode}
               onGoToProfileEdit={() => navigate(isDemoMode ? '/student/profile/edit?demo=panel' : '/student/profile/edit')}
+            />
+
+            <InterviewPrepPanel
+              jobs={jobs}
+              publicJobs={publicJobs}
+              isDemoMode={isDemoMode}
             />
             </>
           )}

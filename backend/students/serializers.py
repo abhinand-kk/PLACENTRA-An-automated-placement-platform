@@ -8,7 +8,8 @@ from .models import (
     StudentDocument,
     ResumeAnalysis,
     StudentResumeProfile,
-    SkillMatchAnalysis
+    SkillMatchAnalysis,
+    InterviewPrepSession
 )
 from .resume_scorer import ANALYSIS_DISCLAIMER
 from master_data.serializers import ProgramSerializer, BranchSerializer, QualificationTypeSerializer, EmploymentTypeSerializer
@@ -426,3 +427,88 @@ class SkillMatchAnalysisSerializer(serializers.ModelSerializer):
         if obj.public_job:
             return obj.public_job.company_name
         return ''
+
+
+class InterviewPrepGenerateInputSerializer(serializers.Serializer):
+    """Validates student configuration for Interview Question Generator requests."""
+    job_id = serializers.IntegerField(required=False, allow_null=True)
+    public_job_id = serializers.IntegerField(required=False, allow_null=True)
+    job_role = serializers.CharField(required=False, allow_blank=True, max_length=150)
+    categories = serializers.ListField(
+        child=serializers.ChoiceField(choices=('Technical', 'Project-Based', 'HR', 'Behavioural')),
+        allow_empty=False,
+    )
+    difficulty = serializers.ChoiceField(
+        choices=('Easy', 'Medium', 'Hard'),
+        default='Medium',
+    )
+    question_count = serializers.IntegerField(min_value=1, max_value=15, default=8)
+
+    def validate_categories(self, value):
+        deduped = []
+        seen = set()
+        for cat in value:
+            if cat not in seen:
+                seen.add(cat)
+                deduped.append(cat)
+        if not deduped:
+            raise serializers.ValidationError('Select at least one interview question category.')
+        return deduped
+
+    def validate(self, attrs):
+        job_id = attrs.get('job_id')
+        public_job_id = attrs.get('public_job_id')
+        job_role = (attrs.get('job_role') or '').strip()
+
+        if job_id is not None and public_job_id is not None:
+            raise serializers.ValidationError('Provide either a job posting or a reference job, not both.')
+        if job_id is None and public_job_id is None and len(job_role) < 2:
+            raise serializers.ValidationError({
+                'job_role': 'Select an existing job or enter a target job role (at least 2 characters).'
+            })
+        attrs['job_role'] = job_role
+        return attrs
+
+
+class InterviewPrepSessionSerializer(serializers.ModelSerializer):
+    """Serializes generated interview preparation sessions cleanly without student PII."""
+    generation_timestamp = serializers.DateTimeField(source='created_at', read_only=True)
+    selected_job_reference = serializers.SerializerMethodField()
+
+    class Meta:
+        model = InterviewPrepSession
+        fields = (
+            'id',
+            'job',
+            'public_job',
+            'selected_job_role',
+            'selected_job_reference',
+            'categories',
+            'difficulty',
+            'question_count',
+            'generation_source',
+            'fallback_reason',
+            'model_name',
+            'personalisation_summary',
+            'questions',
+            'generation_timestamp',
+            'created_at',
+        )
+        read_only_fields = fields
+
+    def get_selected_job_reference(self, obj):
+        if obj.job:
+            return {
+                'type': 'campus_placement',
+                'id': obj.job.id,
+                'job_title': obj.job.job_title,
+                'company_name': obj.job.recruiter.company_name if getattr(obj.job, 'recruiter', None) else '',
+            }
+        if obj.public_job:
+            return {
+                'type': 'verified_reference',
+                'id': obj.public_job.id,
+                'job_title': obj.public_job.job_title,
+                'company_name': obj.public_job.company_name,
+            }
+        return None

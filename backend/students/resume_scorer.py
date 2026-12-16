@@ -508,19 +508,29 @@ def _get_gemini_settings() -> tuple[str, str, int]:
     return api_key, model_name, timeout_ms
 
 
-def _call_gemini_structured(system_instruction: str, user_prompt: str, schema_cls, temperature: float = 0.2):
+def _call_gemini_structured(
+    system_instruction: str,
+    user_prompt: str,
+    schema_cls,
+    temperature: float = 0.2,
+    max_output_tokens: int | None = None,
+):
     """Shared Gemini API caller with centralized error and timeout mapping."""
     api_key, model_name, timeout_ms = _get_gemini_settings()
     client = genai.Client(
         api_key=api_key,
         http_options=types.HttpOptions(timeout=timeout_ms),
     )
-    config = types.GenerateContentConfig(
-        system_instruction=system_instruction,
-        response_mime_type='application/json',
-        response_schema=schema_cls,
-        temperature=temperature,
-    )
+    config_kwargs: dict[str, Any] = {
+        'system_instruction': system_instruction,
+        'response_mime_type': 'application/json',
+        'response_schema': schema_cls,
+        'temperature': temperature,
+    }
+    if max_output_tokens is not None:
+        config_kwargs['max_output_tokens'] = max_output_tokens
+
+    config = types.GenerateContentConfig(**config_kwargs)
 
     try:
         response = client.models.generate_content(

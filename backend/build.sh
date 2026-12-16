@@ -20,5 +20,8 @@ python manage.py seed_master_data
 # Seed verified official company career opportunities (idempotent, safe to rerun)
 python manage.py seed_public_reference_jobs
 
+# Seed curated fallback interview question bank (idempotent, safe to rerun)
+python manage.py seed_interview_question_bank
+
 
 
