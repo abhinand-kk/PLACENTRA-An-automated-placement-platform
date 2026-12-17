@@ -6,7 +6,7 @@
   min-height: 100vh;
   background-color: var(--bg-light, #F8FAFC);
   color: var(--text-main, #0F172A);
-  font-family: var(--font-family, 'Plus Jakarta Sans', sans-serif);
+  font-family: var(--font-family, 'IBM Plex Sans', sans-serif);
 }
 
 /* Sticky Top Horizontal Navigation Bar */

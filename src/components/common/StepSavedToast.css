@@ -17,7 +17,7 @@
   display: flex;
   align-items: flex-start;
   gap: 14px;
-  font-family: var(--font-family, 'Plus Jakarta Sans', sans-serif);
+  font-family: var(--font-family, 'IBM Plex Sans', sans-serif);
   animation: toastSlideInRight 0.35s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
