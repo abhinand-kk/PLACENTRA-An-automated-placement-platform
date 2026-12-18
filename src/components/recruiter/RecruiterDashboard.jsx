@@ -34,6 +34,7 @@ import api from '../../services/api';
 import ChangePasswordCard from '../common/ChangePasswordCard';
 import ScheduleInterviewModal from './ScheduleInterviewModal';
 import RecruiterInterviewCalendar from './RecruiterInterviewCalendar';
+import RecruiterFitRankerPanel from './RecruiterFitRankerPanel';
 import DatePicker from '../common/DatePicker';
 import DemoModeBanner from '../common/DemoModeBanner';
 import PlacentraLoader from '../common/PlacentraLoader';
@@ -1312,6 +1313,14 @@ export default function RecruiterDashboard() {
               <div className="panel-header">
                 <h3>{activeTab === 'candidates' ? 'Candidate Profiles & Applications' : 'All Job Applications'}</h3>
               </div>
+
+              <RecruiterFitRankerPanel
+                jobs={jobs}
+                applications={applications}
+                isDemoMode={isDemoMode}
+                onViewApplication={handleViewApplication}
+                onUpdateStatus={handleUpdateApplicantStatus}
+              />
 
               {applications.length === 0 ? (
                 <div className="empty-state-box">

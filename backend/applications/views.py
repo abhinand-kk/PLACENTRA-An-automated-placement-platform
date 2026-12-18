@@ -57,7 +57,7 @@ class ApplicationViewSet(viewsets.ModelViewSet):
     def get_permissions(self):
         if self.action in ['create', 'my_applications', 'student_dashboard', 'destroy']:
             return [IsStudentUser()]
-        elif self.action in ['job_applications', 'status_update', 'recruiter_dashboard', 'download_resume', 'download_offer_letter', 'resend_offer_email']:
+        elif self.action in ['job_applications', 'fit_ranking', 'status_update', 'recruiter_dashboard', 'download_resume', 'download_offer_letter', 'resend_offer_email']:
             return [permissions.IsAuthenticated()]
         return [IsApplicationParticipant()]
 
@@ -167,6 +167,30 @@ class ApplicationViewSet(viewsets.ModelViewSet):
 
         data = [format_applicant(app) for app in qs]
         return Response(data, status=status.HTTP_200_OK)
+
+    @action(detail=False, methods=['get', 'post'], url_path=r'job/(?P<job_id>\d+)/fit-ranking')
+    def fit_ranking(self, request, job_id=None):
+        """Return explainable AI skill & eligibility ranking for applicants of a recruiter-owned job."""
+        recruiter = getattr(request.user, 'recruiter_profile', None)
+        if not recruiter:
+            return Response(
+                {'error': 'Only authorized recruiters can access candidate fit rankings.'},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        job = get_object_or_404(Job, pk=job_id)
+        if job.recruiter != recruiter:
+            return Response(
+                {'error': 'You can only evaluate applicants for your own job postings.'},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        force_refresh = bool(
+            request.method == 'POST' and (request.data.get('force') or request.data.get('force_refresh'))
+        )
+        from .fit_ranker import rank_job_applicants
+        payload = rank_job_applicants(job, force_refresh=force_refresh)
+        return Response(payload, status=status.HTTP_200_OK)
 
     @action(detail=True, methods=['patch'], url_path='status')
     def status_update(self, request, pk=None):
