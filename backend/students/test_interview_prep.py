@@ -437,3 +437,43 @@ class InterviewPrepGeneratorTests(TestCase):
         self.assertEqual(r1.status_code, status.HTTP_201_CREATED)
         self.assertEqual(r2.status_code, status.HTTP_201_CREATED)
         self.assertEqual(r3.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
+
+    def test_manual_role_prompt_prioritizes_target_role_over_unrelated_resume_stack(self):
+        self.client.force_authenticate(user=self.student_user)
+        captured_prompt = {}
+
+        def _capture_gemini(system_instruction, user_prompt, schema_cls, **kwargs):
+            captured_prompt['system'] = system_instruction
+            captured_prompt['user'] = user_prompt
+            return {
+                'questions': [
+                    {
+                        'question_text': 'How does Retrieval-Augmented Generation reduce hallucinations compared to standalone LLM prompting?',
+                        'category': 'Technical',
+                        'difficulty': 'Hard',
+                        'related_skill': 'RAG & LLMs',
+                        'context': 'Assesses core AI Engineer architecture concepts.',
+                    }
+                ]
+            }, 'gemini-2.5-flash-lite'
+
+        with patch('students.interview_generator._call_gemini_structured', side_effect=_capture_gemini):
+            res = self.client.post(
+                '/api/v1/students/interview-prep/generate/',
+                {
+                    'job_role': 'AI Engineer',
+                    'categories': ['Technical'],
+                    'difficulty': 'Hard',
+                    'question_count': 1,
+                },
+                format='json',
+            )
+
+        self.assertEqual(res.status_code, status.HTTP_201_CREATED)
+        prompt_text = captured_prompt.get('user', '')
+        self.assertIn('Target Role: AI Engineer', prompt_text)
+        self.assertIn('RAG Pipelines, Embeddings & Vector Search', prompt_text)
+        self.assertLess(
+            prompt_text.index('<UNTRUSTED_JOB_CONTEXT>'),
+            prompt_text.index('<UNTRUSTED_STUDENT_CONTEXT>'),
+        )
