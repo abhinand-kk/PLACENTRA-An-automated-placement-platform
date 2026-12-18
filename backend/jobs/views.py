@@ -1,12 +1,22 @@
 from rest_framework import viewsets, permissions, status, filters
 from rest_framework.decorators import action
 from rest_framework.response import Response
+from rest_framework.throttling import UserRateThrottle
+from django.conf import settings
 from django_filters.rest_framework import DjangoFilterBackend
 
 from .models import Job, PublicReferenceJob
-from .serializers import JobSerializer, PublicReferenceJobSerializer
+from .serializers import JobSerializer, PublicReferenceJobSerializer, JobAIDraftInputSerializer
+from .jd_assistant import draft_job_description_with_ai
 from .filters import JobFilter
 from .permissions import IsRecruiterUser, IsJobOwner
+
+
+class JobAIDraftThrottle(UserRateThrottle):
+    scope = 'job_ai_draft'
+
+    def get_rate(self):
+        return getattr(settings, 'JOB_AI_DRAFT_THROTTLE_RATE', '20/hour')
 
 
 class JobViewSet(viewsets.ModelViewSet):
@@ -36,7 +46,7 @@ class JobViewSet(viewsets.ModelViewSet):
             return [IsRecruiterUser()]
         elif self.action in ['update', 'partial_update', 'destroy', 'change_status']:
             return [IsJobOwner()]
-        elif self.action == 'my_jobs':
+        elif self.action in ['my_jobs', 'ai_draft']:
             return [IsRecruiterUser()]
         return [permissions.IsAuthenticated()]
 
@@ -119,6 +129,33 @@ class JobViewSet(viewsets.ModelViewSet):
         job.save(update_fields=['status'])
         serializer = self.get_serializer(job)
         return Response(serializer.data, status=status.HTTP_200_OK)
+
+    @action(detail=False, methods=['post'], url_path='ai-draft', throttle_classes=[JobAIDraftThrottle])
+    def ai_draft(self, request):
+        """Draft a structured job description and extract required/preferred skill tags for recruiters."""
+        recruiter = getattr(request.user, 'recruiter_profile', None)
+        if not recruiter:
+            return Response(
+                {'error': 'Only registered recruiters can use the Job Description Assistant.'},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        serializer = JobAIDraftInputSerializer(data=request.data)
+        if not serializer.is_valid():
+            return Response(
+                {'error': 'Please enter a valid Job Title before generating an AI draft.', 'details': serializer.errors},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        data = serializer.validated_data
+        result = draft_job_description_with_ai(
+            job_title=data['job_title'],
+            brief_notes=data.get('brief_notes', ''),
+            location=data.get('location', ''),
+            package_lpa=data.get('package_lpa'),
+            company_name=getattr(recruiter, 'company_name', ''),
+        )
+        return Response(result, status=status.HTTP_200_OK)
 
 
 class PublicReferenceJobViewSet(viewsets.ReadOnlyModelViewSet):

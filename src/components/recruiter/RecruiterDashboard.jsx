@@ -35,6 +35,7 @@ import ChangePasswordCard from '../common/ChangePasswordCard';
 import ScheduleInterviewModal from './ScheduleInterviewModal';
 import RecruiterInterviewCalendar from './RecruiterInterviewCalendar';
 import RecruiterFitRankerPanel from './RecruiterFitRankerPanel';
+import { addSkillTag, removeSkillTag, buildDemoJobDraft, extractJobDraftError } from '../../utils/jobDraftHelpers';
 import DatePicker from '../common/DatePicker';
 import DemoModeBanner from '../common/DemoModeBanner';
 import PlacentraLoader from '../common/PlacentraLoader';
@@ -82,8 +83,15 @@ export default function RecruiterDashboard() {
     work_mode: 'Hybrid',
     job_description: '',
     requirements: '',
-    application_deadline: ''
+    application_deadline: '',
+    required_skills: [],
+    preferred_skills: []
   });
+  const [aiBriefNotes, setAiBriefNotes] = useState('');
+  const [draftingJd, setDraftingJd] = useState(false);
+  const [aiDraftNotice, setAiDraftNotice] = useState('');
+  const [reqSkillInput, setReqSkillInput] = useState('');
+  const [prefSkillInput, setPrefSkillInput] = useState('');
 
   // Backend Data States
   const [profile, setProfile] = useState(null);
@@ -405,8 +413,12 @@ export default function RecruiterDashboard() {
             work_mode: 'Hybrid',
             job_description: '',
             requirements: '',
-            application_deadline: ''
+            application_deadline: '',
+            required_skills: [],
+            preferred_skills: []
           });
+          setAiBriefNotes('');
+          setAiDraftNotice('');
         }, 1500);
         return;
       }
@@ -417,6 +429,8 @@ export default function RecruiterDashboard() {
         package_lpa: parseFloat(jobFormData.package_lpa) || 0.0,
         job_description: jobFormData.job_description,
         requirements: jobFormData.requirements,
+        required_skills: jobFormData.required_skills || [],
+        preferred_skills: jobFormData.preferred_skills || [],
         application_deadline: formattedDeadline || null,
         status: 'Open'
       };
@@ -430,8 +444,12 @@ export default function RecruiterDashboard() {
         work_mode: 'Hybrid',
         job_description: '',
         requirements: '',
-        application_deadline: ''
+        application_deadline: '',
+        required_skills: [],
+        preferred_skills: []
       });
+      setAiBriefNotes('');
+      setAiDraftNotice('');
       fetchRecruiterDashboardData();
       setTimeout(() => {
         setShowJobModal(false);
@@ -487,6 +505,59 @@ export default function RecruiterDashboard() {
       setJobFormError(userFriendlyMessage);
     } finally {
       setSubmittingJob(false);
+    }
+  };
+
+  const handleGenerateAIDraft = async () => {
+    setJobFormError(null);
+    setAiDraftNotice('');
+    if (!jobFormData.job_title || jobFormData.job_title.trim().length < 2) {
+      setJobFormError('Please enter a Job Title first so the AI assistant can draft the role.');
+      return;
+    }
+
+    if (isDemoMode) {
+      const demoDraft = buildDemoJobDraft({
+        jobTitle: jobFormData.job_title,
+        briefNotes: aiBriefNotes,
+        location: jobFormData.location,
+      });
+      setJobFormData((prev) => ({
+        ...prev,
+        job_description: demoDraft.job_description,
+        requirements: demoDraft.requirements_summary,
+        required_skills: demoDraft.required_skills,
+        preferred_skills: demoDraft.preferred_skills,
+      }));
+      setAiDraftNotice('Simulated demo JD & skill tags populated. Edit freely before publishing.');
+      return;
+    }
+
+    try {
+      setDraftingJd(true);
+      const res = await api.post('/api/v1/jobs/ai-draft/', {
+        job_title: jobFormData.job_title.trim(),
+        brief_notes: aiBriefNotes.trim(),
+        location: jobFormData.location.trim(),
+        package_lpa: jobFormData.package_lpa ? parseFloat(jobFormData.package_lpa) : null,
+      });
+      const draft = res.data;
+      setJobFormData((prev) => ({
+        ...prev,
+        job_description: draft.job_description || prev.job_description,
+        requirements: draft.requirements_summary || prev.requirements,
+        required_skills: Array.isArray(draft.required_skills) ? draft.required_skills : prev.required_skills,
+        preferred_skills: Array.isArray(draft.preferred_skills) ? draft.preferred_skills : prev.preferred_skills,
+      }));
+      setAiDraftNotice(
+        draft.source === 'gemini'
+          ? `Drafted with Gemini AI (${draft.model_name}). Review and customize below before publishing.`
+          : 'Drafted using deterministic role & skill template. Review and customize below before publishing.'
+      );
+    } catch (err) {
+      setJobFormError(extractJobDraftError(err));
+    } finally {
+      setDraftingJd(false);
     }
   };
 
@@ -1631,6 +1702,34 @@ export default function RecruiterDashboard() {
                 </div>
               </div>
 
+              <div className="jd-ai-assistant-box">
+                <div className="jd-ai-assistant-head">
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontWeight: 700, fontSize: '12.5px', color: '#3730A3' }}>
+                    <Sparkles size={14} />
+                    <span>AI Job Description &amp; Skill-Tag Assistant</span>
+                  </span>
+                  <button
+                    type="button"
+                    className="btn-jd-ai-draft"
+                    disabled={draftingJd || !jobFormData.job_title?.trim()}
+                    onClick={handleGenerateAIDraft}
+                  >
+                    <Sparkles size={13} />
+                    <span>{draftingJd ? 'Drafting...' : 'Draft JD & Extract Skills'}</span>
+                  </button>
+                </div>
+                <input
+                  type="text"
+                  className="jd-ai-notes-input"
+                  placeholder="Optional quick notes: e.g. Python, Django, React, freshers, API integration..."
+                  value={aiBriefNotes}
+                  onChange={(e) => setAiBriefNotes(e.target.value)}
+                />
+                {aiDraftNotice && (
+                  <div className="jd-ai-notice">{aiDraftNotice}</div>
+                )}
+              </div>
+
               <div className="form-group">
                 <label>Job Description</label>
                 <textarea 
@@ -1649,6 +1748,124 @@ export default function RecruiterDashboard() {
                   value={jobFormData.requirements}
                   onChange={(e) => setJobFormData({ ...jobFormData, requirements: e.target.value })}
                 />
+              </div>
+
+              <div className="form-row-2">
+                <div className="form-group">
+                  <label>Required Skills Tags</label>
+                  <div className="jd-skill-input-row">
+                    <input
+                      type="text"
+                      placeholder="Add skill (e.g. Python)"
+                      value={reqSkillInput}
+                      onChange={(e) => setReqSkillInput(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          if (reqSkillInput.trim()) {
+                            setJobFormData((prev) => ({
+                              ...prev,
+                              required_skills: addSkillTag(prev.required_skills, reqSkillInput),
+                            }));
+                            setReqSkillInput('');
+                          }
+                        }
+                      }}
+                    />
+                    <button
+                      type="button"
+                      className="btn-add-skill-chip"
+                      onClick={() => {
+                        if (reqSkillInput.trim()) {
+                          setJobFormData((prev) => ({
+                            ...prev,
+                            required_skills: addSkillTag(prev.required_skills, reqSkillInput),
+                          }));
+                          setReqSkillInput('');
+                        }
+                      }}
+                    >
+                      + Add
+                    </button>
+                  </div>
+                  <div className="jd-chips-list">
+                    {(jobFormData.required_skills || []).map((sk) => (
+                      <span key={`req-${sk}`} className="jd-chip req">
+                        {sk}
+                        <button
+                          type="button"
+                          aria-label={`Remove ${sk}`}
+                          onClick={() =>
+                            setJobFormData((prev) => ({
+                              ...prev,
+                              required_skills: removeSkillTag(prev.required_skills, sk),
+                            }))
+                          }
+                        >
+                          ×
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="form-group">
+                  <label>Preferred Skills Tags</label>
+                  <div className="jd-skill-input-row">
+                    <input
+                      type="text"
+                      placeholder="Add bonus skill (e.g. Docker)"
+                      value={prefSkillInput}
+                      onChange={(e) => setPrefSkillInput(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          if (prefSkillInput.trim()) {
+                            setJobFormData((prev) => ({
+                              ...prev,
+                              preferred_skills: addSkillTag(prev.preferred_skills, prefSkillInput),
+                            }));
+                            setPrefSkillInput('');
+                          }
+                        }
+                      }}
+                    />
+                    <button
+                      type="button"
+                      className="btn-add-skill-chip"
+                      onClick={() => {
+                        if (prefSkillInput.trim()) {
+                          setJobFormData((prev) => ({
+                            ...prev,
+                            preferred_skills: addSkillTag(prev.preferred_skills, prefSkillInput),
+                          }));
+                          setPrefSkillInput('');
+                        }
+                      }}
+                    >
+                      + Add
+                    </button>
+                  </div>
+                  <div className="jd-chips-list">
+                    {(jobFormData.preferred_skills || []).map((sk) => (
+                      <span key={`pref-${sk}`} className="jd-chip pref">
+                        {sk}
+                        <button
+                          type="button"
+                          aria-label={`Remove ${sk}`}
+                          onClick={() =>
+                            setJobFormData((prev) => ({
+                              ...prev,
+                              preferred_skills: removeSkillTag(prev.preferred_skills, sk),
+                            }))
+                          }
+                        >
+                          ×
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                </div>
               </div>
 
               <div className="form-group">

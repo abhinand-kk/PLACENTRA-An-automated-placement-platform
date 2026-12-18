@@ -1149,4 +1149,123 @@
   }
 }
 
+/* AI Job Description & Skill-Tag Assistant */
+.jd-ai-assistant-box {
+  background: #EEF2FF;
+  border: 1px solid #C7D2FE;
+  border-radius: 10px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.jd-ai-assistant-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.btn-jd-ai-draft {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 7px;
+  border: none;
+  background: #4338CA;
+  color: #FFFFFF;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.btn-jd-ai-draft:hover:not(:disabled) {
+  background: #3730A3;
+}
+
+.btn-jd-ai-draft:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.jd-ai-notes-input {
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 7px;
+  border: 1px solid #CBD5E1;
+  background: #FFFFFF;
+  font-size: 12.5px;
+  font-family: inherit;
+}
+
+.jd-ai-notice {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #047857;
+}
+
+.jd-skill-input-row {
+  display: flex;
+  gap: 6px;
+}
+
+.jd-skill-input-row input {
+  flex: 1;
+  min-width: 0;
+}
+
+.btn-add-skill-chip {
+  padding: 6px 10px;
+  border-radius: 7px;
+  border: 1px solid #CBD5E1;
+  background: #F8FAFC;
+  color: #0A192F;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.jd-chips-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.jd-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 9999px;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.jd-chip.req {
+  background: #ECFDF5;
+  color: #047857;
+  border: 1px solid #A7F3D0;
+}
+
+.jd-chip.pref {
+  background: #EEF2FF;
+  color: #4338CA;
+  border: 1px solid #C7D2FE;
+}
+
+.jd-chip button {
+  border: none;
+  background: transparent;
+  color: inherit;
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0 2px;
+}
+
 

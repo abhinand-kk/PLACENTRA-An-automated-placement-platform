@@ -115,3 +115,11 @@ class PublicReferenceJobSerializer(serializers.ModelSerializer):
         )
         read_only_fields = ('id', 'created_at', 'updated_at')
 
+
+class JobAIDraftInputSerializer(serializers.Serializer):
+    """Validates recruiter input for AI Job Description & Skill-Tag Assistant."""
+    job_title = serializers.CharField(min_length=2, max_length=255)
+    brief_notes = serializers.CharField(required=False, allow_blank=True, max_length=1200, default='')
+    location = serializers.CharField(required=False, allow_blank=True, max_length=150, default='')
+    package_lpa = serializers.FloatField(required=False, allow_null=True, min_value=0.0, max_value=200.0, default=None)
+
