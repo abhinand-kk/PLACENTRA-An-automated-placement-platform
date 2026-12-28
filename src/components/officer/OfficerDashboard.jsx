@@ -33,6 +33,12 @@ import ChangePasswordCard from '../common/ChangePasswordCard';
 import DatePicker from '../common/DatePicker';
 import DemoModeBanner from '../common/DemoModeBanner';
 import PlacentraLoader from '../common/PlacentraLoader';
+import TrustChecklistCard from './TrustChecklistCard';
+import {
+  getTrustBadgeMeta,
+  computeDemoRecruiterTrust,
+  computeDemoJobTrust,
+} from '../../utils/officerTrustHelpers';
 import { getOfficerDemoData } from '../../demo/panelDemoData';
 import '../common/SpotlightLayout.css';
 import './OfficerDashboard.css';
@@ -1427,6 +1433,7 @@ export default function OfficerDashboard() {
                         <th>Applications</th>
                         <th>Shortlisted</th>
                         <th>Selected</th>
+                        <th>Trust Signal</th>
                         <th>Approval Status</th>
                         <th>Actions</th>
                       </tr>
@@ -1450,6 +1457,20 @@ export default function OfficerDashboard() {
                             <td><span className="status-pill pill-applied">{recruiter.applications_count || 0}</span></td>
                             <td><span className="status-pill pill-shortlisted">{recruiter.shortlisted_count || 0}</span></td>
                             <td><span className="status-pill pill-completed">{recruiter.selected_count || 0}</span></td>
+                            <td>
+                              {(() => {
+                                const trust = recruiter.trust_check || computeDemoRecruiterTrust(recruiter);
+                                const badge = getTrustBadgeMeta(trust);
+                                return (
+                                  <span
+                                    className={`trust-pill tone-${badge.tone}`}
+                                    title={trust?.summary || badge.label}
+                                  >
+                                    {badge.shortLabel}
+                                  </span>
+                                );
+                              })()}
+                            </td>
                             <td>
                               <span className={`status-pill pill-${(recruiter.approval_status || 'Pending').toLowerCase().replace(/\s+/g, '-')}`}>
                                 {recruiter.approval_status || 'Pending'}
@@ -1551,6 +1572,7 @@ export default function OfficerDashboard() {
                         <th>Apps</th>
                         <th>Shortlisted</th>
                         <th>Selected</th>
+                        <th>Trust Check</th>
                         <th>Status</th>
                         <th>Actions</th>
                       </tr>
@@ -1571,6 +1593,20 @@ export default function OfficerDashboard() {
                             <td><span className="status-pill pill-applied">{job.applications_count || 0}</span></td>
                             <td><span className="status-pill pill-shortlisted">{job.shortlisted_count || 0}</span></td>
                             <td><span className="status-pill pill-completed">{job.selected_count || 0}</span></td>
+                            <td>
+                              {(() => {
+                                const trust = job.trust_check || computeDemoJobTrust(job);
+                                const badge = getTrustBadgeMeta(trust);
+                                return (
+                                  <span
+                                    className={`trust-pill tone-${badge.tone}`}
+                                    title={trust?.summary || badge.label}
+                                  >
+                                    {badge.shortLabel}
+                                  </span>
+                                );
+                              })()}
+                            </td>
                             <td>
                               <span className={`status-pill pill-${(job.status || 'Pending Approval').toLowerCase().replace(/\s+/g, '-')}`}>
                                 {job.status}
@@ -2763,6 +2799,11 @@ export default function OfficerDashboard() {
                   </div>
                 </div>
 
+                <TrustChecklistCard
+                  title="Recruiter Trust Verification Checklist"
+                  trustCheck={selectedRecruiterDetail.trust_check || computeDemoRecruiterTrust(selectedRecruiterDetail)}
+                />
+
                 <div className="modal-actions" style={{ justifyContent: 'space-between', borderTop: '1px solid #E2E8F0', paddingTop: '16px' }}>
                   <button type="button" className="btn-modal-cancel" onClick={() => setShowRecruiterModal(false)}>
                     Close Review
@@ -3040,10 +3081,45 @@ export default function OfficerDashboard() {
                 </div>
               )}
 
-              <div className="modal-actions">
+              <TrustChecklistCard
+                title="Job Posting Trust & Safety Checklist"
+                trustCheck={selectedJobDetail.trust_check || computeDemoJobTrust(selectedJobDetail)}
+              />
+
+              <div className="modal-actions" style={{ justifyContent: 'space-between', borderTop: '1px solid #E2E8F0', paddingTop: '16px' }}>
                 <button type="button" className="btn-modal-cancel" onClick={() => setShowJobModal(false)}>
                   Close
                 </button>
+                <div style={{ display: 'flex', gap: '10px' }}>
+                  {selectedJobDetail.status !== 'Open' && (
+                    <button
+                      type="button"
+                      className="btn-approve-sm"
+                      style={{ padding: '10px 18px', fontSize: '13.5px' }}
+                      disabled={actionLoadingId === `job-${selectedJobDetail.id}`}
+                      onClick={async () => {
+                        await handleUpdateJobApproval(selectedJobDetail.id, 'Open');
+                        setSelectedJobDetail((prev) => (prev ? { ...prev, status: 'Open' } : null));
+                      }}
+                    >
+                      Approve Job
+                    </button>
+                  )}
+                  {selectedJobDetail.status !== 'Rejected' && (
+                    <button
+                      type="button"
+                      className="btn-reject-sm"
+                      style={{ padding: '10px 18px', fontSize: '13.5px' }}
+                      disabled={actionLoadingId === `job-${selectedJobDetail.id}`}
+                      onClick={async () => {
+                        await handleUpdateJobApproval(selectedJobDetail.id, 'Rejected');
+                        setSelectedJobDetail((prev) => (prev ? { ...prev, status: 'Rejected' } : null));
+                      }}
+                    >
+                      Reject Job
+                    </button>
+                  )}
+                </div>
               </div>
             </div>
           </div>

@@ -6,6 +6,7 @@ from django.shortcuts import get_object_or_404
 
 from .models import PlacementOfficerProfile, InstitutionDetails
 from .serializers import PlacementOfficerProfileSerializer, InstitutionDetailsSerializer
+from .trust_checker import evaluate_job_trust, evaluate_recruiter_trust
 from students.models import StudentProfile
 from recruiters.models import RecruiterProfile
 from jobs.models import Job
@@ -420,7 +421,11 @@ class PlacementOfficerRecruiterListView(APIView):
             return Response({'error': 'Permission denied. Placement Officer authorization required.'}, status=status.HTTP_403_FORBIDDEN)
 
         profile = get_officer_profile(request.user)
-        qs = RecruiterProfile.objects.all().order_by('-created_at')
+        qs = (
+            RecruiterProfile.objects.select_related('user', 'hiring_preference')
+            .all()
+            .order_by('-created_at')
+        )
         status_param = request.query_params.get('status')
         if status_param and status_param != 'All':
             qs = qs.filter(approval_status__iexact=status_param)
@@ -449,7 +454,8 @@ class PlacementOfficerRecruiterListView(APIView):
                 'applications_count': apps_cnt,
                 'shortlisted_count': shortlisted_cnt,
                 'interviews_count': interviews_cnt,
-                'selected_count': selected_cnt
+                'selected_count': selected_cnt,
+                'trust_check': evaluate_recruiter_trust(r)
             })
 
         return Response(data, status=status.HTTP_200_OK)
@@ -519,7 +525,8 @@ class PlacementOfficerRecruiterDetailView(APIView):
             'shortlisted_count': recruiter_apps.filter(application_status__in=['Shortlisted', 'Interview Scheduled', 'Selected']).count(),
             'interviews_count': Interview.objects.filter(application__in=recruiter_apps).count(),
             'selected_count': recruiter_apps.filter(application_status='Selected').count(),
-            'posted_jobs': posted_jobs
+            'posted_jobs': posted_jobs,
+            'trust_check': evaluate_recruiter_trust(recruiter)
         }
 
         return Response(data, status=status.HTTP_200_OK)
@@ -561,7 +568,12 @@ class PlacementOfficerJobListView(APIView):
             return Response({'error': 'Permission denied. Placement Officer authorization required.'}, status=status.HTTP_403_FORBIDDEN)
 
         profile = get_officer_profile(request.user)
-        qs = Job.objects.select_related('recruiter', 'work_mode').all().order_by('-created_at')
+        qs = (
+            Job.objects.select_related('recruiter', 'work_mode')
+            .prefetch_related('target_job_roles', 'eligible_branches')
+            .all()
+            .order_by('-created_at')
+        )
         status_param = request.query_params.get('status')
         if status_param and status_param != 'All':
             qs = qs.filter(status__iexact=status_param)
@@ -588,7 +600,8 @@ class PlacementOfficerJobListView(APIView):
                 'applications_count': job_apps.count(),
                 'shortlisted_count': shortlisted_cnt,
                 'interviews_count': interviews_cnt,
-                'selected_count': selected_cnt
+                'selected_count': selected_cnt,
+                'trust_check': evaluate_job_trust(j)
             })
 
         return Response(data, status=status.HTTP_200_OK)
@@ -691,3 +704,47 @@ class PlacementOfficerRecentActivityView(APIView):
             })
 
         return Response(activities[:15], status=status.HTTP_200_OK)
+
+
+class PlacementOfficerRecruiterTrustCheckView(APIView):
+    """On-demand trust checklist inspection for a single recruiter profile."""
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request, pk):
+        if getattr(request.user, 'role', '') != 'placement_officer':
+            return Response(
+                {'error': 'Permission denied. Placement Officer authorization required.'},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        recruiter = get_object_or_404(
+            RecruiterProfile.objects.select_related('user', 'hiring_preference'),
+            pk=pk,
+        )
+        return Response({
+            'recruiter_id': recruiter.id,
+            'company_name': recruiter.company_name,
+            'trust_check': evaluate_recruiter_trust(recruiter),
+        }, status=status.HTTP_200_OK)
+
+
+class PlacementOfficerJobTrustCheckView(APIView):
+    """On-demand verification & safety checklist inspection for a posted job."""
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request, pk):
+        if getattr(request.user, 'role', '') != 'placement_officer':
+            return Response(
+                {'error': 'Permission denied. Placement Officer authorization required.'},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        job = get_object_or_404(
+            Job.objects.select_related('recruiter', 'work_mode').prefetch_related('target_job_roles', 'eligible_branches'),
+            pk=pk,
+        )
+        return Response({
+            'job_id': job.id,
+            'job_title': job.job_title,
+            'trust_check': evaluate_job_trust(job),
+        }, status=status.HTTP_200_OK)

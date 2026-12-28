@@ -11,7 +11,9 @@ from .views import (
     PlacementOfficerRecruiterApprovalView,
     PlacementOfficerJobListView,
     PlacementOfficerJobApprovalView,
-    PlacementOfficerRecentActivityView
+    PlacementOfficerRecentActivityView,
+    PlacementOfficerRecruiterTrustCheckView,
+    PlacementOfficerJobTrustCheckView
 )
 
 urlpatterns = [
@@ -24,7 +26,9 @@ urlpatterns = [
     path('recruiters/', PlacementOfficerRecruiterListView.as_view(), name='officer-recruiters'),
     path('recruiters/<int:pk>/', PlacementOfficerRecruiterDetailView.as_view(), name='officer-recruiter-detail'),
     path('recruiters/<int:pk>/approval/', PlacementOfficerRecruiterApprovalView.as_view(), name='officer-recruiter-approval'),
+    path('recruiters/<int:pk>/trust-check/', PlacementOfficerRecruiterTrustCheckView.as_view(), name='officer-recruiter-trust-check'),
     path('jobs/', PlacementOfficerJobListView.as_view(), name='officer-jobs'),
     path('jobs/<int:pk>/approval/', PlacementOfficerJobApprovalView.as_view(), name='officer-job-approval'),
+    path('jobs/<int:pk>/trust-check/', PlacementOfficerJobTrustCheckView.as_view(), name='officer-job-trust-check'),
     path('activity/', PlacementOfficerRecentActivityView.as_view(), name='officer-activity'),
 ]
