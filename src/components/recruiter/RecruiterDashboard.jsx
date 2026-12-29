@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { 
   LayoutDashboard, 
@@ -39,6 +39,16 @@ import { addSkillTag, removeSkillTag, buildDemoJobDraft, extractJobDraftError } 
 import DatePicker from '../common/DatePicker';
 import DemoModeBanner from '../common/DemoModeBanner';
 import PlacentraLoader from '../common/PlacentraLoader';
+import {
+  FloatingKpiCard,
+  PastelPipeline,
+  RecruitmentAnalyticsCard,
+} from '../common/DashboardAnalytics';
+import {
+  buildTrendSeries,
+  computeWeeklyGrowthBadge,
+  buildSparkPointsFromSeries,
+} from '../../utils/dashboardAnalyticsHelpers';
 import { getRecruiterDemoData, getRelativeDate } from '../../demo/panelDemoData';
 import '../common/SpotlightLayout.css';
 import './RecruiterDashboard.css';
@@ -53,6 +63,7 @@ export default function RecruiterDashboard() {
   // Navigation & UI States
   const [activeTab, setActiveTab] = useState('dashboard');
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const [analyticsTimeframe, setAnalyticsTimeframe] = useState('6m');
   const [loading, setLoading] = useState(true);
 
   // Schedule Interview Modal States
@@ -591,10 +602,6 @@ export default function RecruiterDashboard() {
     settings: { title: 'Account Settings', subtitle: 'Update your password and recruiter account preferences' },
   };
 
-  if (loading) {
-    return <PlacentraLoader message="Preparing your Recruiter Portal..." />;
-  }
-
   const companyName = profile?.company_name || 'Partner Company';
   const recruiterName = profile?.recruiter_name || user?.username || 'Recruiter';
   const isApproved = profile?.approval_status === 'Approved' || profile?.approval_status === 'APPROVED';
@@ -608,6 +615,62 @@ export default function RecruiterDashboard() {
 
   const upcomingInterviews = applications.filter(a => (a.application_status || a.status) === 'Interview Scheduled');
   const unreadNotifsCount = notifications.filter(n => n.is_read === false).length;
+
+  const recruiterTrendSeries = useMemo(
+    () =>
+      buildTrendSeries(applications, {
+        timeframe: analyticsTimeframe,
+        primaryDateFields: ['applied_at', 'created_at'],
+        isSecondaryFn: (app) => ['Shortlisted', 'Interview Scheduled', 'Selected'].includes(app.application_status || app.status),
+        secondaryDateFields: ['updated_at', 'applied_at'],
+      }),
+    [applications, analyticsTimeframe]
+  );
+
+  const appsGrowthBadge = useMemo(
+    () => computeWeeklyGrowthBadge(applications, ['applied_at', 'created_at'], '+0% this week'),
+    [applications]
+  );
+
+  const shortlistRatePct = totalAppsCount > 0 ? Math.round((shortlistedCount / totalAppsCount) * 100) : 0;
+  const selectionRatePct = totalAppsCount > 0 ? Math.round((selectedCount / totalAppsCount) * 100) : 0;
+  const underReviewCount = applications.filter(a => ['Applied', 'Under Review'].includes(a.application_status || a.status)).length;
+
+  const recruiterPipelineStages = [
+    { key: 'applications', label: 'Applications', count: totalAppsCount, subtext: totalAppsCount > 0 ? '100%' : '0%', tone: 'blue' },
+    { key: 'shortlisted', label: 'Shortlisted', count: shortlistedCount, tone: 'purple' },
+    { key: 'interviews', label: 'Interview Scheduled', count: interviewsCount, subtext: interviewsCount > 0 ? 'In progress' : undefined, tone: 'indigo' },
+    { key: 'selected', label: 'Selected', count: selectedCount, tone: 'green' },
+  ];
+
+  const recruiterDonutSegments = [
+    { label: 'Under Review', count: underReviewCount, color: '#94A3B8' },
+    { label: 'Shortlisted', count: shortlistedCount, color: '#3B82F6' },
+    { label: 'Interviews', count: interviewsCount, color: '#7C3AED' },
+    { label: 'Selected', count: selectedCount, color: '#10B981' },
+  ];
+
+  const activeRecruiterFunnelTotal = underReviewCount + shortlistedCount + interviewsCount + selectedCount;
+
+  const recentRecruiterActivity = useMemo(() => {
+    const items = [];
+    applications.slice(0, 5).forEach((app) => {
+      const sName = app.student_name || app.student_detail?.first_name || 'Candidate';
+      const jTitle = app.job_title || app.job_detail?.job_title || 'Open Role';
+      const st = app.application_status || app.status || 'Applied';
+      items.push({
+        id: `app-${app.id}`,
+        text: `${sName} — ${st} for ${jTitle}`,
+        date: app.updated_at || app.applied_at ? String(app.updated_at || app.applied_at).slice(0, 10) : '',
+        tone: st === 'Selected' ? '#10B981' : st === 'Interview Scheduled' ? '#F59E0B' : st === 'Shortlisted' ? '#7C3AED' : st === 'Rejected' ? '#EF4444' : '#3B82F6',
+      });
+    });
+    return items;
+  }, [applications]);
+
+  if (loading) {
+    return <PlacentraLoader message="Preparing your Recruiter Portal..." />;
+  }
 
   const handleOpenPostJob = () => {
     if (!isApproved) {
@@ -744,12 +807,16 @@ export default function RecruiterDashboard() {
 
           <button
             type="button"
-            className="topnav-avatar-btn"
+            className="topnav-user-chip"
             onClick={() => setActiveTab('profile')}
             title={`${companyName} — View Company Profile`}
           >
             <div className="topnav-avatar">
               {companyName ? companyName[0].toUpperCase() : 'C'}
+            </div>
+            <div className="topnav-user-meta">
+              <span className="topnav-user-name">{recruiterName}</span>
+              <span className="topnav-user-role">Recruiter • {companyName}</span>
             </div>
           </button>
 
@@ -778,12 +845,12 @@ export default function RecruiterDashboard() {
 
         {/* Spotlight Hero Band on Overview Tab / Compact Header on Sub-Tabs */}
         {activeTab === 'dashboard' ? (
-          <section className="spotlight-hero-band">
+          <section className="spotlight-hero-band hero-overlap">
             <div className="spotlight-hero-inner">
               <div className="spotlight-hero-top">
                 <div>
-                  <span className="spotlight-eyebrow">RECRUITER PORTAL • {companyName}</span>
-                  <h2 className="spotlight-title">{getGreeting()}, {recruiterName}</h2>
+                  <h2 className="spotlight-title">{getGreeting()}, {recruiterName} 👋</h2>
+                  <p className="spotlight-role-line">Recruiter • {companyName}</p>
                   <p className="spotlight-subtitle">
                     Manage your job postings, applications, candidates and recruitment activities from one place.
                   </p>
@@ -810,47 +877,8 @@ export default function RecruiterDashboard() {
                     onClick={handleOpenPostJob}
                   >
                     <PlusCircle size={16} />
-                    <span>Post New Job</span>
+                    <span>+ Post New Job</span>
                   </button>
-                </div>
-              </div>
-
-              {/* 4 Glass KPI Cards */}
-              <div className="spotlight-kpi-grid">
-                <div className="spotlight-kpi-card" onClick={() => setActiveTab('jobs')} role="button" tabIndex={0}>
-                  <div className="spotlight-kpi-top">
-                    <span className="spotlight-kpi-lbl">Active Job Postings</span>
-                    <Briefcase size={18} className="spotlight-kpi-icon" />
-                  </div>
-                  <div className="spotlight-kpi-val">{activeJobsCount}</div>
-                  <span className="spotlight-kpi-note">Currently open for applications</span>
-                </div>
-
-                <div className="spotlight-kpi-card" onClick={() => setActiveTab('applications')} role="button" tabIndex={0}>
-                  <div className="spotlight-kpi-top">
-                    <span className="spotlight-kpi-lbl">Total Applications</span>
-                    <FileText size={18} className="spotlight-kpi-icon" />
-                  </div>
-                  <div className="spotlight-kpi-val">{totalAppsCount}</div>
-                  <span className="spotlight-kpi-note">Candidates applied</span>
-                </div>
-
-                <div className="spotlight-kpi-card" onClick={() => setActiveTab('candidates')} role="button" tabIndex={0}>
-                  <div className="spotlight-kpi-top">
-                    <span className="spotlight-kpi-lbl">Shortlisted Candidates</span>
-                    <UserCheck size={18} className="spotlight-kpi-icon" />
-                  </div>
-                  <div className="spotlight-kpi-val">{shortlistedCount}</div>
-                  <span className="spotlight-kpi-note">Qualified for next rounds</span>
-                </div>
-
-                <div className="spotlight-kpi-card" onClick={() => setActiveTab('applications')} role="button" tabIndex={0}>
-                  <div className="spotlight-kpi-top">
-                    <span className="spotlight-kpi-lbl">Selected Candidates</span>
-                    <CheckCircle2 size={18} className="spotlight-kpi-icon" />
-                  </div>
-                  <div className="spotlight-kpi-val">{selectedCount}</div>
-                  <span className="spotlight-kpi-note">Hired &amp; offered roles</span>
                 </div>
               </div>
             </div>
@@ -910,6 +938,59 @@ export default function RecruiterDashboard() {
 
         {/* Dynamic Body Container */}
         <div className="dashboard-body-container spotlight-body">
+          {activeTab === 'dashboard' && (
+            <div className="floating-kpi-grid">
+              <FloatingKpiCard
+                idSuffix="rec-jobs"
+                label="Active Job Postings"
+                value={activeJobsCount}
+                subValue={jobs.length}
+                badgeText={isApproved ? 'Open roles' : 'Pending'}
+                badgeTone={isApproved ? 'green' : 'amber'}
+                caption="Currently open for applications"
+                icon={Briefcase}
+                sparkPoints={buildSparkPointsFromSeries([], 'primary', activeJobsCount)}
+                sparkColor="#2563EB"
+                onClick={() => setActiveTab('jobs')}
+              />
+              <FloatingKpiCard
+                idSuffix="rec-apps"
+                label="Total Applications"
+                value={totalAppsCount}
+                badgeText={appsGrowthBadge}
+                badgeTone="green"
+                caption="Candidates applied across roles"
+                icon={FileText}
+                sparkPoints={buildSparkPointsFromSeries(recruiterTrendSeries, 'primary', totalAppsCount)}
+                sparkColor="#10B981"
+                onClick={() => setActiveTab('applications')}
+              />
+              <FloatingKpiCard
+                idSuffix="rec-shortlist"
+                label="Shortlisted Candidates"
+                value={shortlistedCount}
+                badgeText={`${shortlistRatePct}% rate`}
+                badgeTone="blue"
+                caption="Qualified for next rounds"
+                icon={UserCheck}
+                sparkPoints={buildSparkPointsFromSeries(recruiterTrendSeries, 'secondary', shortlistedCount)}
+                sparkColor="#7C3AED"
+                onClick={() => setActiveTab('candidates')}
+              />
+              <FloatingKpiCard
+                idSuffix="rec-selected"
+                label="Selected Candidates"
+                value={selectedCount}
+                badgeText={`${selectionRatePct}% offer rate`}
+                badgeTone="green"
+                caption="Hired & offered roles"
+                icon={CheckCircle2}
+                progressPct={selectionRatePct}
+                sparkColor="#10B981"
+                onClick={() => setActiveTab('applications')}
+              />
+            </div>
+          )}
           {!isApproved && (
             <div style={{
               background: profile?.approval_status === 'Rejected' ? '#FEE2E2' : '#FFFBEB',
@@ -933,33 +1014,63 @@ export default function RecruiterDashboard() {
           )}
           {activeTab === 'dashboard' && (
             <>
-              {/* Phase 1 Recruitment Pipeline Overview */}
-              <div className="dashboard-card-panel">
-                <div className="panel-header">
-                  <h3>Phase 1 Recruitment Pipeline</h3>
-                  <span className="pipeline-badge">Live Status</span>
+
+              {/* Pastel Recruitment Pipeline */}
+              <PastelPipeline
+                title="Recruitment Pipeline"
+                badgeText="Live Status"
+                stages={recruiterPipelineStages}
+              />
+
+              {/* 2-Column Activity + Analytics Split */}
+              <div className="overview-analytics-split">
+                <div className="dashboard-card-panel">
+                  <div className="panel-header">
+                    <h3>Recent Recruitment Activity</h3>
+                    <button
+                      type="button"
+                      className="btn-link-action"
+                      onClick={() => setActiveTab('applications')}
+                    >
+                      View All Applications
+                    </button>
+                  </div>
+                  {recentRecruiterActivity.length === 0 ? (
+                    <div className="empty-state-box compact">
+                      <Clock size={32} color="#94A3B8" />
+                      <p className="empty-state-text">No candidate activity recorded yet.</p>
+                    </div>
+                  ) : (
+                    <div className="overview-activity-timeline">
+                      {recentRecruiterActivity.map((act) => (
+                        <div key={act.id} className="overview-activity-row">
+                          <span className="overview-activity-dot" style={{ background: act.tone }} />
+                          <div className="overview-activity-content">
+                            <p className="overview-activity-text">{act.text}</p>
+                            {act.date && <span className="overview-activity-time">{act.date}</span>}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
-                <div className="pipeline-steps-container">
-                  <div className="pipeline-step">
-                    <div className="step-count">{totalAppsCount}</div>
-                    <div className="step-name">Applications</div>
-                  </div>
-                  <ChevronRight size={20} className="pipeline-arrow" />
-                  <div className="pipeline-step">
-                    <div className="step-count">{shortlistedCount}</div>
-                    <div className="step-name">Shortlisted</div>
-                  </div>
-                  <ChevronRight size={20} className="pipeline-arrow" />
-                  <div className="pipeline-step">
-                    <div className="step-count">{interviewsCount}</div>
-                    <div className="step-name">Interview Scheduled</div>
-                  </div>
-                  <ChevronRight size={20} className="pipeline-arrow" />
-                  <div className="pipeline-step step-success">
-                    <div className="step-count">{selectedCount}</div>
-                    <div className="step-name">Selected</div>
-                  </div>
-                </div>
+
+                <RecruitmentAnalyticsCard
+                  title="Hiring & Recruitment Analytics"
+                  trendTitle="Applications & Shortlist Trend"
+                  primaryLabel="Applications"
+                  secondaryLabel="Progressed"
+                  trendSeries={recruiterTrendSeries}
+                  donutTitle="Applicant Funnel Status"
+                  donutCenterValue={activeRecruiterFunnelTotal}
+                  donutCenterLabel="Applicants"
+                  donutCenterSub="Total"
+                  donutSegments={recruiterDonutSegments}
+                  footerLabel="Offer Selection Rate"
+                  footerPct={selectionRatePct}
+                  timeframe={analyticsTimeframe}
+                  onTimeframeChange={setAnalyticsTimeframe}
+                />
               </div>
 
               {/* Active Job Postings Section */}

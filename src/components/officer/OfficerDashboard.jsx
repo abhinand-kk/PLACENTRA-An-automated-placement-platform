@@ -35,6 +35,16 @@ import DemoModeBanner from '../common/DemoModeBanner';
 import PlacentraLoader from '../common/PlacentraLoader';
 import TrustChecklistCard from './TrustChecklistCard';
 import {
+  FloatingKpiCard,
+  PastelPipeline,
+  RecruitmentAnalyticsCard,
+} from '../common/DashboardAnalytics';
+import {
+  buildTrendSeries,
+  computeWeeklyGrowthBadge,
+  buildSparkPointsFromSeries,
+} from '../../utils/dashboardAnalyticsHelpers';
+import {
   getTrustBadgeMeta,
   computeDemoRecruiterTrust,
   computeDemoJobTrust,
@@ -106,6 +116,7 @@ export default function OfficerDashboard() {
   const [markingReadId, setMarkingReadId] = useState(null);
   const [markingAllRead, setMarkingAllRead] = useState(false);
   const [reportTimeFilter, setReportTimeFilter] = useState('all'); // 'all' | 'year' | '90days' | '30days'
+  const [analyticsTimeframe, setAnalyticsTimeframe] = useState('6m');
 
   // Modal States
   const [showRecruiterModal, setShowRecruiterModal] = useState(false);
@@ -471,6 +482,72 @@ export default function OfficerDashboard() {
   const pendingJobCount = officerStats?.pending_job_approvals ?? officerJobs.filter(j => j.status === 'Pending Approval').length;
   const upcomingDrivesCount = officerStats?.upcoming_placement_drives ?? drives.filter(d => d.status === 'Upcoming').length;
   const unreadNotifsCount = notifications.filter(n => !n.is_read).length;
+
+  // Derived Analytics & Visual Metrics for Unified Overview
+  const officerTrendSeries = useMemo(
+    () =>
+      buildTrendSeries(applications, {
+        timeframe: analyticsTimeframe,
+        primaryDateFields: ['applied_at', 'created_at'],
+        isSecondaryFn: (app) => (app.status || app.application_status) === 'Selected',
+        secondaryDateFields: ['updated_at', 'applied_at'],
+      }),
+    [applications, analyticsTimeframe]
+  );
+
+  const studentGrowthBadge = useMemo(
+    () => computeWeeklyGrowthBadge(students, ['created_at'], '+0% this week'),
+    [students]
+  );
+
+  const recruiterApprovalPct = recruitersCount > 0 ? Math.round((approvedCompaniesCount / recruitersCount) * 100) : 100;
+  const placementRatePct = regStudentsCount > 0 ? Math.round((uniquePlacedCount / regStudentsCount) * 100) : 0;
+  const completedDrivesCount = drives.filter((d) => d.status === 'Completed').length;
+  const driveSuccessPct = drives.length > 0 ? Math.round((completedDrivesCount / drives.length) * 100) : placementRatePct;
+
+  const officerPipelineStages = [
+    {
+      key: 'applications',
+      label: 'Applications',
+      count: totalAppsCount,
+      subtext: totalAppsCount > 0 ? '100%' : '0%',
+      tone: 'blue',
+    },
+    {
+      key: 'shortlisted',
+      label: 'Shortlisted',
+      count: shortlistedAppsCount,
+      tone: 'purple',
+    },
+    {
+      key: 'tech',
+      label: 'Tech Interviews',
+      count: techInterviewsCount,
+      subtext: techInterviewsCount > 0 ? 'In progress' : undefined,
+      tone: 'indigo',
+    },
+    {
+      key: 'hr',
+      label: 'HR Interviews',
+      count: hrInterviewsCount,
+      tone: 'gray',
+    },
+    {
+      key: 'selected',
+      label: 'Selected (Offers)',
+      count: totalOffersCount,
+      tone: 'green',
+    },
+  ];
+
+  const officerDonutSegments = [
+    { label: 'Tech Interviews', count: techInterviewsCount, color: '#7C3AED' },
+    { label: 'Shortlisted', count: shortlistedAppsCount, color: '#3B82F6' },
+    { label: 'HR Interviews', count: hrInterviewsCount, color: '#94A3B8' },
+    { label: 'Selected', count: totalOffersCount, color: '#10B981' },
+  ];
+
+  const activePipelineTotal = techInterviewsCount + shortlistedAppsCount + hrInterviewsCount + totalOffersCount;
 
   // Filtered Notifications
   const filteredNotifications = notifications.filter(n => {
@@ -930,12 +1007,16 @@ export default function OfficerDashboard() {
 
           <button
             type="button"
-            className="topnav-avatar-btn"
+            className="topnav-user-chip"
             onClick={() => setActiveTab('settings')}
-            title={institutionName}
+            title={`${officerName} — ${institutionName}`}
           >
             <div className="topnav-avatar">
-              {institutionName ? institutionName[0].toUpperCase() : 'I'}
+              {officerName ? officerName[0].toUpperCase() : 'O'}
+            </div>
+            <div className="topnav-user-meta">
+              <span className="topnav-user-name">{officerName}</span>
+              <span className="topnav-user-role">Placement Officer • {institutionName}</span>
             </div>
           </button>
 
@@ -964,14 +1045,14 @@ export default function OfficerDashboard() {
 
         {/* Spotlight Hero Band on Overview Tab / Compact Header on Sub-Tabs */}
         {activeTab === 'dashboard' ? (
-          <section className="spotlight-hero-band">
+          <section className="spotlight-hero-band hero-overlap">
             <div className="spotlight-hero-inner">
               <div className="spotlight-hero-top">
                 <div>
-                  <span className="spotlight-eyebrow">PLACEMENT OFFICER • {institutionName}</span>
-                  <h2 className="spotlight-title">{getGreeting()}, {officerName}</h2>
+                  <h2 className="spotlight-title">{getGreeting()}, {officerName} 👋</h2>
+                  <p className="spotlight-role-line">Placement Officer • {institutionName}</p>
                   <p className="spotlight-subtitle">
-                    Manage campus placements, students, recruiters, drives and placement activities from one place.
+                    Manage campus placements, students, recruiters, drives, and placement activities from one place.
                   </p>
                 </div>
 
@@ -986,55 +1067,8 @@ export default function OfficerDashboard() {
                     onClick={() => setShowDriveModal(true)}
                   >
                     <PlusCircle size={16} />
-                    <span>Create Placement Drive</span>
+                    <span>+ Create Placement Drive</span>
                   </button>
-                </div>
-              </div>
-
-              {/* 4 Glass KPI Cards */}
-              <div className="spotlight-kpi-grid">
-                <div className="spotlight-kpi-card" onClick={() => setActiveTab('students')} role="button" tabIndex={0}>
-                  <div className="spotlight-kpi-top">
-                    <span className="spotlight-kpi-lbl">Registered Students</span>
-                    <GraduationCap size={18} className="spotlight-kpi-icon" />
-                  </div>
-                  <div className="spotlight-kpi-val">{regStudentsCount}</div>
-                  <span className="spotlight-kpi-note">Campus registered candidates</span>
-                </div>
-
-                <div className="spotlight-kpi-card" onClick={() => setActiveTab('recruiters')} role="button" tabIndex={0}>
-                  <div className="spotlight-kpi-top">
-                    <span className="spotlight-kpi-lbl">Active Recruiters</span>
-                    <Building2 size={18} className="spotlight-kpi-icon" />
-                  </div>
-                  <div className="spotlight-kpi-val">
-                    {approvedCompaniesCount} <span className="spotlight-kpi-sub-val">/ {recruitersCount}</span>
-                  </div>
-                  <span className={pendingRecruiterCount > 0 ? 'spotlight-kpi-note-warn' : 'spotlight-kpi-note'}>
-                    {pendingRecruiterCount > 0 ? `${pendingRecruiterCount} Pending Approvals` : 'All accounts approved'}
-                  </span>
-                </div>
-
-                <div className="spotlight-kpi-card" onClick={() => setActiveTab('drives')} role="button" tabIndex={0}>
-                  <div className="spotlight-kpi-top">
-                    <span className="spotlight-kpi-lbl">Scheduled Drives</span>
-                    <Calendar size={18} className="spotlight-kpi-icon" />
-                  </div>
-                  <div className="spotlight-kpi-val">{upcomingDrivesCount}</div>
-                  <span className="spotlight-kpi-note">Upcoming &amp; ongoing drives</span>
-                </div>
-
-                <div className="spotlight-kpi-card" onClick={() => setActiveTab('placements')} role="button" tabIndex={0}>
-                  <div className="spotlight-kpi-top">
-                    <span className="spotlight-kpi-lbl">Students Placed</span>
-                    <CheckCircle2 size={18} className="spotlight-kpi-icon" />
-                  </div>
-                  <div className="spotlight-kpi-val">{uniquePlacedCount}</div>
-                  <span className="spotlight-kpi-note">
-                    {totalOffersCount > uniquePlacedCount
-                      ? `${totalOffersCount} total selection offers`
-                      : 'Candidates with job selections'}
-                  </span>
                 </div>
               </div>
             </div>
@@ -1075,6 +1109,62 @@ export default function OfficerDashboard() {
         <div className="dashboard-body-container spotlight-body">
           {activeTab === 'dashboard' && (
             <>
+              {/* 4 Floating White KPI Cards */}
+              <div className="floating-kpi-grid">
+                <FloatingKpiCard
+                  idSuffix="off-students"
+                  label="Registered Students"
+                  value={regStudentsCount}
+                  badgeText={studentGrowthBadge}
+                  badgeTone="green"
+                  caption="Campus registered candidates"
+                  icon={GraduationCap}
+                  sparkPoints={buildSparkPointsFromSeries(officerTrendSeries, 'primary', regStudentsCount)}
+                  sparkColor="#2563EB"
+                  onClick={() => setActiveTab('students')}
+                />
+                <FloatingKpiCard
+                  idSuffix="off-recruiters"
+                  label="Active Recruiters"
+                  value={approvedCompaniesCount}
+                  subValue={recruitersCount}
+                  badgeText={pendingRecruiterCount > 0 ? `${pendingRecruiterCount} pending` : `${recruiterApprovalPct}% approved`}
+                  badgeTone={pendingRecruiterCount > 0 ? 'amber' : 'green'}
+                  caption={pendingRecruiterCount > 0 ? `${pendingRecruiterCount} Pending Approvals` : 'All accounts approved'}
+                  icon={Building2}
+                  sparkPoints={buildSparkPointsFromSeries([], 'primary', approvedCompaniesCount)}
+                  sparkColor="#10B981"
+                  onClick={() => setActiveTab('recruiters')}
+                />
+                <FloatingKpiCard
+                  idSuffix="off-drives"
+                  label="Scheduled Drives"
+                  value={upcomingDrivesCount}
+                  badgeText={upcomingDrivesCount > 0 ? `${upcomingDrivesCount} Upcoming` : 'Up to date'}
+                  badgeTone={upcomingDrivesCount > 0 ? 'green' : 'slate'}
+                  caption="Upcoming & ongoing drives"
+                  icon={Calendar}
+                  sparkPoints={buildSparkPointsFromSeries([], 'primary', Math.max(upcomingDrivesCount, drives.length))}
+                  sparkColor="#2563EB"
+                  onClick={() => setActiveTab('drives')}
+                />
+                <FloatingKpiCard
+                  idSuffix="off-placed"
+                  label="Students Placed"
+                  value={uniquePlacedCount}
+                  badgeText="Goal: 85%"
+                  badgeTone="green"
+                  caption={
+                    totalOffersCount > uniquePlacedCount
+                      ? `${totalOffersCount} total selection offers`
+                      : 'Candidates with job selections'
+                  }
+                  icon={CheckCircle2}
+                  progressPct={placementRatePct}
+                  sparkColor="#10B981"
+                  onClick={() => setActiveTab('placements')}
+                />
+              </div>
               {/* Action-Oriented Pending Verification & Approvals Section */}
               {(pendingRecruiterCount > 0 || pendingJobCount > 0) ? (
                 <div className="pending-approvals-panel">
@@ -1141,79 +1231,78 @@ export default function OfficerDashboard() {
                 </div>
               )}
 
-              {/* Campus Recruitment Pipeline */}
-              <div className="dashboard-card-panel">
-                <div className="panel-header">
-                  <h3>Campus Recruitment Pipeline</h3>
-                  <span className="pipeline-badge">Live Progression</span>
-                </div>
-                <div className="pipeline-steps-container">
-                  <div className="pipeline-step">
-                    <div className="step-count">{totalAppsCount}</div>
-                    <div className="step-name">Applications</div>
-                  </div>
-                  <ChevronRight size={20} className="pipeline-arrow" />
-                  <div className="pipeline-step">
-                    <div className="step-count">{shortlistedAppsCount}</div>
-                    <div className="step-name">Shortlisted</div>
-                  </div>
-                  <ChevronRight size={20} className="pipeline-arrow" />
-                  <div className="pipeline-step">
-                    <div className="step-count" style={{ color: '#7C3AED' }}>{techInterviewsCount}</div>
-                    <div className="step-name">Tech Interviews</div>
-                  </div>
-                  <ChevronRight size={20} className="pipeline-arrow" />
-                  <div className="pipeline-step">
-                    <div className="step-count" style={{ color: '#047857' }}>{hrInterviewsCount}</div>
-                    <div className="step-name">HR Interviews</div>
-                  </div>
-                  <ChevronRight size={20} className="pipeline-arrow" />
-                  <div className="pipeline-step step-success">
-                    <div className="step-count">{totalOffersCount}</div>
-                    <div className="step-name">Selected (Offers)</div>
-                  </div>
-                </div>
-              </div>
+              {/* Pastel Campus Recruitment Pipeline */}
+              <PastelPipeline
+                title="Campus Recruitment Pipeline"
+                badgeText="Live Progression"
+                stages={officerPipelineStages}
+              />
 
-              {/* Recent Placement Activity Section */}
-              <div className="dashboard-card-panel">
-                <div className="panel-header">
-                  <h3>Recent Placement Activity</h3>
-                  <span className="overview-badge" style={{ background: '#F1F5F9', color: '#475569', borderColor: '#CBD5E1' }}>
-                    Recent Activity
-                  </span>
-                </div>
-                {activities.length === 0 ? (
-                  <div className="empty-state-box compact">
-                    <Clock size={32} color="#94A3B8" />
-                    <p className="empty-state-text">No placement activity recorded yet.</p>
+              {/* 2-Column Activity + Analytics Split */}
+              <div className="overview-analytics-split">
+                <div className="dashboard-card-panel">
+                  <div className="panel-header">
+                    <h3>Recent Placement Activity</h3>
+                    <button
+                      type="button"
+                      className="btn-link-action"
+                      onClick={() => setActiveTab('applications')}
+                    >
+                      View All Activity
+                    </button>
                   </div>
-                ) : (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                    {activities.map(act => (
-                      <div 
-                        key={act.id} 
-                        className="activity-item-compact"
-                      >
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
-                          <div style={{
-                            width: '8px',
-                            height: '8px',
-                            borderRadius: '50%',
-                            flexShrink: 0,
-                            background: act.type === 'selection' ? '#10B981' : act.type === 'interview' ? '#F59E0B' : act.type === 'shortlist' ? '#8B5CF6' : act.type === 'rejection' ? '#EF4444' : '#3B82F6'
-                          }} />
-                          <span style={{ fontSize: '13.5px', color: '#0F172A', fontWeight: 500 }}>{act.text}</span>
+                  {activities.length === 0 ? (
+                    <div className="empty-state-box compact">
+                      <Clock size={32} color="#94A3B8" />
+                      <p className="empty-state-text">No placement activity recorded yet.</p>
+                    </div>
+                  ) : (
+                    <div className="overview-activity-timeline">
+                      {activities.slice(0, 5).map((act) => (
+                        <div key={act.id} className="overview-activity-row">
+                          <span
+                            className="overview-activity-dot"
+                            style={{
+                              background:
+                                act.type === 'selection'
+                                  ? '#10B981'
+                                  : act.type === 'interview'
+                                  ? '#F59E0B'
+                                  : act.type === 'shortlist'
+                                  ? '#7C3AED'
+                                  : act.type === 'rejection'
+                                  ? '#EF4444'
+                                  : '#3B82F6',
+                            }}
+                          />
+                          <div className="overview-activity-content">
+                            <p className="overview-activity-text">{act.text}</p>
+                            {act.date && (
+                              <span className="overview-activity-time">{act.date}</span>
+                            )}
+                          </div>
                         </div>
-                        {act.date && (
-                          <span style={{ fontSize: '12px', color: '#64748B', whiteSpace: 'nowrap', marginLeft: '12px', flexShrink: 0 }}>
-                            {act.date}
-                          </span>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                )}
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <RecruitmentAnalyticsCard
+                  title="Placement & Recruitment Analytics"
+                  trendTitle="Applications & Placements Trend"
+                  primaryLabel="Applications"
+                  secondaryLabel="Placements"
+                  trendSeries={officerTrendSeries}
+                  donutTitle="Placement Pipeline Status"
+                  donutCenterValue={activePipelineTotal}
+                  donutCenterLabel="Candidates"
+                  donutCenterSub="Active"
+                  donutSegments={officerDonutSegments}
+                  footerLabel="Drive Success Rate"
+                  footerPct={driveSuccessPct}
+                  timeframe={analyticsTimeframe}
+                  onTimeframeChange={setAnalyticsTimeframe}
+                />
               </div>
 
               {/* Upcoming Placement Drives Section */}

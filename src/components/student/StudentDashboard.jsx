@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { 
   LayoutDashboard, 
@@ -37,6 +37,16 @@ import ExperienceSkillsSelector from '../common/ExperienceSkillsSelector';
 import DatePicker from '../common/DatePicker';
 import DemoModeBanner from '../common/DemoModeBanner';
 import PlacentraLoader from '../common/PlacentraLoader';
+import {
+  FloatingKpiCard,
+  PastelPipeline,
+  RecruitmentAnalyticsCard,
+} from '../common/DashboardAnalytics';
+import {
+  buildTrendSeries,
+  computeWeeklyGrowthBadge,
+  buildSparkPointsFromSeries,
+} from '../../utils/dashboardAnalyticsHelpers';
 import { getStudentDemoData, getRelativeDate, DEMO_JOBS } from '../../demo/panelDemoData';
 import { getMediaUrl } from '../../services/api';
 import '../common/SpotlightLayout.css';
@@ -52,6 +62,7 @@ export default function StudentDashboard({ initialTab = 'dashboard' }) {
   // Active Tab State
   const [activeTab, setActiveTab] = useState(initialTab);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const [analyticsTimeframe, setAnalyticsTimeframe] = useState('6m');
 
   const [selectedDrive, setSelectedDrive] = useState(null);
   const [skillMatchTarget, setSkillMatchTarget] = useState(null);
@@ -432,10 +443,6 @@ export default function StudentDashboard({ initialTab = 'dashboard' }) {
     }
   };
 
-  if (loading) {
-    return <PlacentraLoader message="Preparing your PLACENTRA Student Portal..." />;
-  }
-
   const completionPct = profile?.profile_completion || 0;
   const studentName = profile ? `${profile.first_name} ${profile.last_name}`.trim() : 'Student';
 
@@ -457,6 +464,59 @@ export default function StudentDashboard({ initialTab = 'dashboard' }) {
   // Upcoming campus drives (drive_date >= today) up to 5
   const upcomingDrivesList = drives.filter(d => !d.drive_date || d.drive_date >= todayStr).slice(0, 5);
   const upcomingDrivesCount = drives.filter(d => d.drive_date && d.drive_date >= todayStr).length;
+
+  const getGreeting = () => {
+    const hour = new Date().getHours();
+    if (hour < 12) return 'Good morning';
+    if (hour < 18) return 'Good afternoon';
+    return 'Good evening';
+  };
+
+  const studentInstName = profile?.institution_detail?.institution_name || 'Campus Student';
+  const studentProgramLabel = profile?.current_education?.program_name || profile?.current_education?.degree || 'MCA Candidate';
+
+  const studentTrendSeries = useMemo(
+    () =>
+      buildTrendSeries(applications, {
+        timeframe: analyticsTimeframe,
+        primaryDateFields: ['applied_at', 'created_at'],
+        isSecondaryFn: (app) => ['Shortlisted', 'Interview Scheduled', 'Selected'].includes(app.application_status),
+        secondaryDateFields: ['updated_at', 'applied_at'],
+      }),
+    [applications, analyticsTimeframe]
+  );
+
+  const studentAppsBadge = useMemo(
+    () => computeWeeklyGrowthBadge(applications, ['applied_at', 'created_at'], '+0% this week'),
+    [applications]
+  );
+
+  if (loading) {
+    return <PlacentraLoader message="Preparing your PLACENTRA Student Portal..." />;
+  }
+
+  const stuAppliedOnly = applications.filter(a => a.application_status === 'Applied').length;
+  const stuUnderReview = applications.filter(a => a.application_status === 'Under Review').length;
+  const stuShortlisted = applications.filter(a => a.application_status === 'Shortlisted').length;
+  const stuInterviewSched = applications.filter(a => a.application_status === 'Interview Scheduled').length;
+  const stuSelected = applications.filter(a => a.application_status === 'Selected').length;
+
+  const studentPipelineStages = [
+    { key: 'applied', label: 'Applied', count: totalJobsApplied, subtext: totalJobsApplied > 0 ? '100%' : '0%', tone: 'blue' },
+    { key: 'review', label: 'Under Review', count: stuUnderReview + stuAppliedOnly, tone: 'gray' },
+    { key: 'shortlisted', label: 'Shortlisted', count: stuShortlisted, tone: 'purple' },
+    { key: 'interview', label: 'Interview', count: stuInterviewSched, subtext: stuInterviewSched > 0 ? 'Scheduled' : undefined, tone: 'indigo' },
+    { key: 'selected', label: 'Selected', count: stuSelected, tone: 'green' },
+  ];
+
+  const studentDonutSegments = [
+    { label: 'In Review', count: stuUnderReview + stuAppliedOnly, color: '#94A3B8' },
+    { label: 'Shortlisted', count: stuShortlisted, color: '#3B82F6' },
+    { label: 'Interviews', count: stuInterviewSched, color: '#7C3AED' },
+    { label: 'Selected', count: stuSelected, color: '#10B981' },
+  ];
+
+  const activePipelineTotal = stuUnderReview + stuAppliedOnly + stuShortlisted + stuInterviewSched + stuSelected;
 
   // Filtered Jobs List for Jobs Tab
   const filteredJobs = jobs.filter(j => {
@@ -671,7 +731,7 @@ export default function StudentDashboard({ initialTab = 'dashboard' }) {
 
           <button
             type="button"
-            className="topnav-avatar-btn"
+            className="topnav-user-chip"
             onClick={() => setActiveTab('profile')}
             title={`${studentName} — View Profile`}
           >
@@ -686,6 +746,10 @@ export default function StudentDashboard({ initialTab = 'dashboard' }) {
               ) : (
                 profile?.first_name ? profile.first_name[0].toUpperCase() : 'S'
               )}
+            </div>
+            <div className="topnav-user-meta">
+              <span className="topnav-user-name">{studentName}</span>
+              <span className="topnav-user-role">Student • {studentInstName}</span>
             </div>
           </button>
 
@@ -714,14 +778,14 @@ export default function StudentDashboard({ initialTab = 'dashboard' }) {
 
         {/* Spotlight Hero Strip on Overview Tab / Compact Header on Sub-Tabs */}
         {activeTab === 'dashboard' ? (
-          <section className="spotlight-hero-band">
+          <section className="spotlight-hero-band hero-overlap">
             <div className="spotlight-hero-inner">
               <div className="spotlight-hero-top">
                 <div>
-                  <span className="spotlight-eyebrow">STUDENT PORTAL</span>
-                  <h2 className="spotlight-title">Welcome back, {studentName}</h2>
+                  <h2 className="spotlight-title">{getGreeting()}, {studentName} 👋</h2>
+                  <p className="spotlight-role-line">{studentProgramLabel} • {studentInstName}</p>
                   <p className="spotlight-subtitle">
-                    {profile?.current_education?.degree || 'Integrated MCA Candidate'} • {profile?.institution_detail?.institution_name || 'Campus Student'}
+                    Track job opportunities, AI career preparation, campus drives, and interview updates from one place.
                   </p>
                 </div>
 
@@ -742,47 +806,6 @@ export default function StudentDashboard({ initialTab = 'dashboard' }) {
                     <Sparkles size={16} />
                     <span>{completionPct < 100 ? 'Complete Profile' : 'View AI Resume'}</span>
                   </button>
-                </div>
-              </div>
-
-              {/* 4 Glass KPI Cards inside Deep Navy Spotlight */}
-              <div className="spotlight-kpi-grid">
-                <div className="spotlight-kpi-card" onClick={() => setActiveTab('profile')} role="button" tabIndex={0}>
-                  <div className="spotlight-kpi-top">
-                    <span className="spotlight-kpi-lbl">Profile Completion</span>
-                    <GraduationCap size={18} className="spotlight-kpi-icon" />
-                  </div>
-                  <div className="spotlight-kpi-val">{completionPct}%</div>
-                  <div className="spotlight-progress-bg">
-                    <div className="spotlight-progress-fill" style={{ width: `${completionPct}%` }}></div>
-                  </div>
-                </div>
-
-                <div className="spotlight-kpi-card" onClick={() => setActiveTab('applications')} role="button" tabIndex={0}>
-                  <div className="spotlight-kpi-top">
-                    <span className="spotlight-kpi-lbl">Jobs Applied</span>
-                    <Briefcase size={18} className="spotlight-kpi-icon" />
-                  </div>
-                  <div className="spotlight-kpi-val">{totalJobsApplied}</div>
-                  <span className="spotlight-kpi-note">Total submitted roles</span>
-                </div>
-
-                <div className="spotlight-kpi-card" onClick={() => setActiveTab('applications')} role="button" tabIndex={0}>
-                  <div className="spotlight-kpi-top">
-                    <span className="spotlight-kpi-lbl">Active Applications</span>
-                    <FileText size={18} className="spotlight-kpi-icon" />
-                  </div>
-                  <div className="spotlight-kpi-val">{activeApplicationsCount}</div>
-                  <span className="spotlight-kpi-note">In review or shortlisted</span>
-                </div>
-
-                <div className="spotlight-kpi-card" onClick={() => setActiveTab('drives')} role="button" tabIndex={0}>
-                  <div className="spotlight-kpi-top">
-                    <span className="spotlight-kpi-lbl">Upcoming Drives</span>
-                    <Calendar size={18} className="spotlight-kpi-icon" />
-                  </div>
-                  <div className="spotlight-kpi-val">{upcomingDrivesCount}</div>
-                  <span className="spotlight-kpi-note">Scheduled campus drives</span>
                 </div>
               </div>
             </div>
@@ -811,67 +834,143 @@ export default function StudentDashboard({ initialTab = 'dashboard' }) {
         <div className="dashboard-body-container spotlight-body">
           {activeTab === 'dashboard' && (
             <>
-            <div className="spotlight-workspace-grid">
-              {/* Left 7 Cols: Recent Job Recommendations */}
-              <div className="dashboard-card-panel spotlight-jobs-panel">
-                <div className="panel-header">
-                  <div>
-                    <h3>Recent Job Recommendations</h3>
-                    <p className="panel-subtitle">Matched opportunities open for your campus batch</p>
-                  </div>
-                  <button type="button" className="btn-panel-link" onClick={() => setActiveTab('jobs')}>
-                    <span>View All</span>
-                    <ArrowRight size={14} />
-                  </button>
-                </div>
-
-                {recentJobs.length === 0 ? (
-                  <div className="empty-state-box">
-                    <Briefcase size={28} color="#64748B" />
-                    <p>No job postings currently available.</p>
-                  </div>
-                ) : (
-                  <div className="list-stack">
-                    {recentJobs.map((job) => {
-                      const applied = isJobApplied(job.id);
-                      return (
-                        <div key={job.id} className="list-item-card spotlight-job-row">
-                          <div className="item-main-info" style={{ flex: 1 }}>
-                            <div className="spotlight-item-title-row">
-                              <h4>{job.job_title}</h4>
-                              {job.package_lpa && (
-                                <span className="spotlight-lpa-pill">{job.package_lpa} LPA</span>
-                              )}
-                            </div>
-                            <p className="item-sub-info">
-                              <strong>{job.recruiter_detail?.company_name || 'Company Name'}</strong> • {job.location || 'Remote'}
-                            </p>
-                          </div>
-                          {applied ? (
-                            <span className="badge-tag badge-applied" style={{ whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
-                              <CheckCircle2 size={13} />
-                              <span>Applied</span>
-                            </span>
-                          ) : (
-                            <button
-                              type="button"
-                              className="btn-wizard-primary"
-                              style={{ padding: '8px 16px', fontSize: '13px', borderRadius: '8px', whiteSpace: 'nowrap' }}
-                              onClick={() => handleApplyJob(job.id)}
-                            >
-                              Apply Now
-                            </button>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
+              {/* 4 Floating White KPI Cards */}
+              <div className="floating-kpi-grid">
+                <FloatingKpiCard
+                  idSuffix="stu-profile"
+                  label="Profile Completion"
+                  value={`${completionPct}%`}
+                  badgeText={completionPct >= 100 ? 'Verified' : 'Goal: 100%'}
+                  badgeTone={completionPct >= 100 ? 'green' : 'amber'}
+                  caption="Academic & resume readiness"
+                  icon={GraduationCap}
+                  progressPct={completionPct}
+                  sparkColor="#10B981"
+                  onClick={() => setActiveTab('profile')}
+                />
+                <FloatingKpiCard
+                  idSuffix="stu-applied"
+                  label="Jobs Applied"
+                  value={totalJobsApplied}
+                  badgeText={studentAppsBadge}
+                  badgeTone="green"
+                  caption="Total submitted applications"
+                  icon={Briefcase}
+                  sparkPoints={buildSparkPointsFromSeries(studentTrendSeries, 'primary', totalJobsApplied)}
+                  sparkColor="#2563EB"
+                  onClick={() => setActiveTab('applications')}
+                />
+                <FloatingKpiCard
+                  idSuffix="stu-active"
+                  label="Active Applications"
+                  value={activeApplicationsCount}
+                  badgeText={stuShortlisted > 0 ? `${stuShortlisted} shortlisted` : 'In progress'}
+                  badgeTone={stuShortlisted > 0 ? 'green' : 'blue'}
+                  caption="In review or shortlisted"
+                  icon={FileText}
+                  sparkPoints={buildSparkPointsFromSeries(studentTrendSeries, 'secondary', activeApplicationsCount)}
+                  sparkColor="#7C3AED"
+                  onClick={() => setActiveTab('applications')}
+                />
+                <FloatingKpiCard
+                  idSuffix="stu-drives"
+                  label="Upcoming Drives"
+                  value={upcomingDrivesCount}
+                  badgeText={upcomingDrivesCount > 0 ? `${upcomingDrivesCount} Upcoming` : 'Up to date'}
+                  badgeTone={upcomingDrivesCount > 0 ? 'green' : 'slate'}
+                  caption="Scheduled campus drives"
+                  icon={Calendar}
+                  sparkPoints={buildSparkPointsFromSeries([], 'primary', Math.max(upcomingDrivesCount, drives.length))}
+                  sparkColor="#10B981"
+                  onClick={() => setActiveTab('drives')}
+                />
               </div>
 
-              {/* Right 5 Cols: Agenda Rail (Campus Drives + Scheduled Interviews) */}
-              <div className="spotlight-agenda-col">
-                {/* Upcoming Campus Drives */}
+              {/* Pastel Student Recruitment Pipeline */}
+              <PastelPipeline
+                title="My Recruitment Pipeline"
+                badgeText="Live Progression"
+                stages={studentPipelineStages}
+              />
+
+              {/* 2-Column Job Recommendations + Application Analytics Split */}
+              <div className="overview-analytics-split">
+                <div className="dashboard-card-panel spotlight-jobs-panel">
+                  <div className="panel-header">
+                    <div>
+                      <h3>Recent Job Recommendations</h3>
+                      <p className="panel-subtitle">Matched opportunities open for your campus batch</p>
+                    </div>
+                    <button type="button" className="btn-panel-link" onClick={() => setActiveTab('jobs')}>
+                      <span>View All</span>
+                      <ArrowRight size={14} />
+                    </button>
+                  </div>
+
+                  {recentJobs.length === 0 ? (
+                    <div className="empty-state-box">
+                      <Briefcase size={28} color="#64748B" />
+                      <p>No job postings currently available.</p>
+                    </div>
+                  ) : (
+                    <div className="list-stack">
+                      {recentJobs.map((job) => {
+                        const applied = isJobApplied(job.id);
+                        return (
+                          <div key={job.id} className="list-item-card spotlight-job-row">
+                            <div className="item-main-info" style={{ flex: 1 }}>
+                              <div className="spotlight-item-title-row">
+                                <h4>{job.job_title}</h4>
+                                {job.package_lpa && (
+                                  <span className="spotlight-lpa-pill">{job.package_lpa} LPA</span>
+                                )}
+                              </div>
+                              <p className="item-sub-info">
+                                <strong>{job.recruiter_detail?.company_name || 'Company Name'}</strong> • {job.location || 'Remote'}
+                              </p>
+                            </div>
+                            {applied ? (
+                              <span className="badge-tag badge-applied" style={{ whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                                <CheckCircle2 size={13} />
+                                <span>Applied</span>
+                              </span>
+                            ) : (
+                              <button
+                                type="button"
+                                className="btn-wizard-primary"
+                                style={{ padding: '8px 16px', fontSize: '13px', borderRadius: '8px', whiteSpace: 'nowrap' }}
+                                onClick={() => handleApplyJob(job.id)}
+                              >
+                                Apply Now
+                              </button>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                <RecruitmentAnalyticsCard
+                  title="Application & Readiness Analytics"
+                  trendTitle="Applications & Shortlist Trend"
+                  primaryLabel="Applied"
+                  secondaryLabel="Progressed"
+                  trendSeries={studentTrendSeries}
+                  donutTitle="Application Status Mix"
+                  donutCenterValue={activePipelineTotal}
+                  donutCenterLabel="Applications"
+                  donutCenterSub="Tracked"
+                  donutSegments={studentDonutSegments}
+                  footerLabel="Profile Readiness"
+                  footerPct={completionPct}
+                  timeframe={analyticsTimeframe}
+                  onTimeframeChange={setAnalyticsTimeframe}
+                />
+              </div>
+
+              {/* 2-Column Campus Drives + Scheduled Interviews */}
+              <div className="spotlight-split-2">
                 <div className="dashboard-card-panel">
                   <div className="panel-header">
                     <h3>Upcoming Campus Drives</h3>
@@ -978,7 +1077,6 @@ export default function StudentDashboard({ initialTab = 'dashboard' }) {
                   )}
                 </div>
               </div>
-            </div>
 
             <AICareerPrepHub
               jobs={jobs}
