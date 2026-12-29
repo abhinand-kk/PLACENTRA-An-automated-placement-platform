@@ -58,8 +58,8 @@
 .ip-config-box {
   background: #F8FAFC;
   border: 1px solid #E2E8F0;
-  border-radius: 12px;
-  padding: 16px 18px;
+  border-radius: 14px;
+  padding: 18px 20px;
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -187,7 +187,7 @@
 }
 
 .ip-pill-btn.active {
-  background: #0A192F;
+  background: linear-gradient(135deg, #0A192F 0%, #0D4B4F 100%);
   color: #FFFFFF;
   border-color: #0A192F;
 }
@@ -196,6 +196,30 @@
   background: #ECFDF5;
   color: #047857;
   border-color: #10B981;
+}
+
+.ip-cat-btn.cat-technical.active {
+  background: #EFF6FF;
+  color: #1D4ED8;
+  border-color: #93C5FD;
+}
+
+.ip-cat-btn.cat-projectbased.active {
+  background: #F5F3FF;
+  color: #6D28D9;
+  border-color: #C4B5FD;
+}
+
+.ip-cat-btn.cat-hr.active {
+  background: #ECFDF5;
+  color: #047857;
+  border-color: #6EE7B7;
+}
+
+.ip-cat-btn.cat-behavioural.active {
+  background: #FFF7ED;
+  color: #C2410C;
+  border-color: #FDBA74;
 }
 
 .ip-bottom-controls {
@@ -213,16 +237,17 @@
   padding: 10px 20px;
   border-radius: 10px;
   border: none;
-  background: #0A192F;
+  background: linear-gradient(135deg, #0A192F 0%, #0D4B4F 100%);
   color: #FFFFFF;
   font-size: 13.5px;
   font-weight: 700;
   cursor: pointer;
   white-space: nowrap;
+  box-shadow: 0 4px 12px rgba(10, 25, 47, 0.16);
 }
 
 .ip-generate-btn:hover:not(:disabled) {
-  background: #162F54;
+  filter: brightness(1.1);
 }
 
 .ip-generate-btn:disabled {
@@ -440,11 +465,12 @@
 .ip-question-card {
   background: #FFFFFF;
   border: 1px solid #E2E8F0;
-  border-radius: 11px;
-  padding: 14px 16px;
+  border-radius: 12px;
+  padding: 15px 18px;
   display: flex;
   flex-direction: column;
   gap: 8px;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.02);
 }
 
 .ip-q-top {
@@ -504,6 +530,9 @@
 
 .ip-q-context {
   margin: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
   font-size: 12.5px;
   color: #475569;
   line-height: 1.45;

@@ -8,6 +8,7 @@ import {
   Clock,
   FileText,
   FolderGit2,
+  GraduationCap,
   History,
   Lightbulb,
   RefreshCw,
@@ -332,7 +333,10 @@ export default function SmartResumeScore({ isDemoMode = false, onGoToProfileEdit
                   <Clock size={12} style={{ verticalAlign: 'middle', marginRight: '4px' }} />
                   Last analysed: {formatAnalyzedTimestamp(analysis.created_at)}
                 </span>
-                <span>File: {analysis.resume_file_name}</span>
+                <span className="srs-file-pill">
+                  <FileText size={12} />
+                  <span>{analysis.resume_file_name}</span>
+                </span>
               </div>
             </div>
 
@@ -348,16 +352,39 @@ export default function SmartResumeScore({ isDemoMode = false, onGoToProfileEdit
                   const score = Number(item?.score ?? 0);
                   const widthPct = maxScore > 0 ? Math.min(100, Math.round((score / maxScore) * 100)) : 0;
 
+                  const barColor =
+                    widthPct >= 85 ? '#10B981' : widthPct >= 65 ? '#3B82F6' : '#F59E0B';
+                  const scoreColor =
+                    widthPct >= 85 ? '#059669' : widthPct >= 65 ? '#2563EB' : '#D97706';
+                  const CatIcon =
+                    key === 'skills'
+                      ? Award
+                      : key === 'projects'
+                      ? FolderGit2
+                      : key === 'education'
+                      ? GraduationCap
+                      : key === 'experience'
+                      ? Briefcase
+                      : key === 'achievements'
+                      ? Sparkles
+                      : FileText;
+
                   return (
                     <div key={key} className="srs-category-item">
                       <div className="srs-category-top">
-                        <span className="srs-category-name">{label}</span>
-                        <span className="srs-category-score">
+                        <span className="srs-category-name">
+                          <CatIcon size={14} style={{ color: scoreColor, flexShrink: 0 }} />
+                          <span>{label}</span>
+                        </span>
+                        <span className="srs-category-score" style={{ color: scoreColor }}>
                           {score} / {maxScore}
                         </span>
                       </div>
                       <div className="srs-bar-track">
-                        <div className="srs-bar-fill" style={{ width: `${widthPct}%` }} />
+                        <div
+                          className="srs-bar-fill"
+                          style={{ width: `${widthPct}%`, backgroundColor: barColor }}
+                        />
                       </div>
                       <p className="srs-category-explanation">
                         {item?.explanation || 'Unavailable — category explanation not generated.'}
@@ -371,7 +398,7 @@ export default function SmartResumeScore({ isDemoMode = false, onGoToProfileEdit
 
           {/* Strengths & Weaknesses + Actionable Suggestions */}
           <div className="srs-details-grid">
-            <div className="srs-detail-card">
+            <div className="srs-detail-card srs-card-strengths">
               <h4 className="srs-section-heading">
                 <CheckCircle2 size={17} color="#10B981" />
                 <span>Strengths</span>
@@ -387,10 +414,10 @@ export default function SmartResumeScore({ isDemoMode = false, onGoToProfileEdit
               )}
             </div>
 
-            <div className="srs-detail-card">
+            <div className="srs-detail-card srs-card-weaknesses">
               <h4 className="srs-section-heading">
                 <AlertCircle size={17} color="#D97706" />
-                <span>Missing Information &amp; Weaknesses</span>
+                <span>Missing Information or Weaknesses</span>
               </h4>
               {weaknesses.length > 0 ? (
                 <ul className="srs-bullet-list">
@@ -404,7 +431,7 @@ export default function SmartResumeScore({ isDemoMode = false, onGoToProfileEdit
             </div>
           </div>
 
-          <div className="srs-detail-card">
+          <div className="srs-detail-card srs-card-recommendations">
             <h4 className="srs-section-heading">
               <Lightbulb size={17} color="#059669" />
               <span>Actionable Improvement Recommendations</span>

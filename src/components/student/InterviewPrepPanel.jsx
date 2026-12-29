@@ -8,6 +8,7 @@ import {
   History,
   Info,
   Briefcase,
+  Lightbulb,
 } from 'lucide-react';
 import api from '../../services/api';
 import {
@@ -303,11 +304,12 @@ export default function InterviewPrepPanel({ jobs = [], publicJobs = [], isDemoM
             <div className="ip-pill-group">
               {INTERVIEW_CATEGORIES.map((cat) => {
                 const selected = categories.includes(cat);
+                const catSlug = cat.toLowerCase().replace(/[^a-z]/g, '');
                 return (
                   <button
                     key={cat}
                     type="button"
-                    className={`ip-cat-btn ${selected ? 'active' : ''}`}
+                    className={`ip-cat-btn cat-${catSlug} ${selected ? 'active' : ''}`}
                     onClick={() => toggleCategory(cat)}
                     aria-pressed={selected}
                   >
@@ -457,7 +459,14 @@ export default function InterviewPrepPanel({ jobs = [], publicJobs = [], isDemoM
                   </div>
                 </div>
                 <p className="ip-q-text">{q.question_text}</p>
-                {q.context && <p className="ip-q-context">{q.context}</p>}
+                {q.context && (
+                  <p className="ip-q-context">
+                    <Lightbulb size={13} color="#D97706" style={{ flexShrink: 0, marginTop: '2px' }} />
+                    <span>
+                      <strong>Tip:</strong> {q.context}
+                    </span>
+                  </p>
+                )}
               </article>
             ))}
           </div>

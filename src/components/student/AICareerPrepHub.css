@@ -2,14 +2,16 @@
   margin-top: 24px;
   padding: 0 !important;
   overflow: hidden;
-  border: 1px solid #CBD5E1;
+  border: 1px solid #E2E8F0;
+  border-radius: 16px !important;
+  box-shadow: 0 4px 18px rgba(15, 23, 42, 0.05);
   gap: 0 !important;
 }
 
 .prep-hub-top {
-  background: linear-gradient(135deg, #0A192F 0%, #162B4D 100%);
+  background: linear-gradient(120deg, #091930 0%, #0D2842 55%, #0C4B54 100%);
   color: #FFFFFF;
-  padding: 18px 22px;
+  padding: 18px 24px;
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -35,14 +37,15 @@
   font-size: 16.5px;
   font-weight: 800;
   color: #FFFFFF;
+  letter-spacing: -0.01em;
 }
 
 .prep-hub-pill {
   font-size: 11px;
   font-weight: 700;
-  padding: 2px 10px;
+  padding: 3px 10px;
   border-radius: 9999px;
-  background: rgba(16, 185, 129, 0.22);
+  background: rgba(16, 185, 129, 0.2);
   color: #6EE7B7;
   border: 1px solid rgba(110, 231, 183, 0.35);
 }
@@ -58,8 +61,8 @@
   align-items: center;
   gap: 7px;
   padding: 9px 16px;
-  border-radius: 9px;
-  border: 1px solid rgba(255, 255, 255, 0.26);
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.24);
   background: rgba(255, 255, 255, 0.12);
   color: #FFFFFF;
   font-size: 13px;
@@ -76,9 +79,9 @@
 .prep-hub-tabs-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-  padding: 12px 22px;
-  background: #F8FAFC;
+  gap: 10px;
+  padding: 14px 24px;
+  background: #FFFFFF;
   border-bottom: 1px solid #E2E8F0;
 }
 
@@ -86,26 +89,27 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 8px 14px;
-  border-radius: 9px;
-  border: 1px solid #CBD5E1;
+  padding: 8px 15px;
+  border-radius: 10px;
+  border: 1px solid #E2E8F0;
   background: #FFFFFF;
   color: #1E293B;
   font-size: 13px;
   font-weight: 700;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: all 0.16s ease;
 }
 
 .prep-hub-tab-btn:hover {
-  border-color: #94A3B8;
-  background: #F1F5F9;
+  border-color: #CBD5E1;
+  background: #F8FAFC;
 }
 
 .prep-hub-tab-btn.active {
-  background: #0A192F;
+  background: linear-gradient(135deg, #0A192F 0%, #0D3548 100%);
   color: #FFFFFF;
   border-color: #0A192F;
+  box-shadow: 0 4px 12px rgba(10, 25, 47, 0.16);
 }
 
 .prep-hub-tab-badge {
@@ -113,17 +117,17 @@
   font-weight: 700;
   padding: 2px 8px;
   border-radius: 9999px;
-  background: #EEF2FF;
-  color: #4338CA;
+  background: #F1F5F9;
+  color: #475569;
 }
 
 .prep-hub-tab-btn.active .prep-hub-tab-badge {
-  background: rgba(16, 185, 129, 0.24);
+  background: rgba(16, 185, 129, 0.22);
   color: #6EE7B7;
 }
 
 .prep-hub-body {
-  padding: 20px 22px;
+  padding: 22px 24px 26px;
   background: #FFFFFF;
 }
 

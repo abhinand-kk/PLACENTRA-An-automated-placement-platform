@@ -10,6 +10,7 @@ import {
   RotateCcw,
   Award,
   XCircle,
+  FileCheck,
 } from 'lucide-react';
 import api from '../../services/api';
 import {
@@ -231,20 +232,44 @@ export default function AptitudePracticePanel({ isDemoMode = false, embedded = f
       {summary && !isDemoMode && viewState !== 'taking' && (
         <div className="apt-stats-grid">
           <div className="apt-stat-card">
-            <span className="apt-stat-label">Tests Completed</span>
-            <span className="apt-stat-value">{summary.tests_completed ?? 0}</span>
+            <div className="apt-stat-icon tone-green">
+              <FileCheck size={18} />
+            </div>
+            <div className="apt-stat-body">
+              <span className="apt-stat-label">Tests Completed</span>
+              <span className="apt-stat-value">{summary.tests_completed ?? 0}</span>
+              <span className="apt-stat-caption">Campus aptitude test</span>
+            </div>
           </div>
           <div className="apt-stat-card">
-            <span className="apt-stat-label">Average Accuracy</span>
-            <span className="apt-stat-value">{summary.average_accuracy ?? 0}%</span>
+            <div className="apt-stat-icon tone-blue">
+              <Target size={18} />
+            </div>
+            <div className="apt-stat-body">
+              <span className="apt-stat-label">Average Accuracy</span>
+              <span className="apt-stat-value">{summary.average_accuracy ?? 0}%</span>
+              <span className="apt-stat-caption">Based on completed tests</span>
+            </div>
           </div>
           <div className="apt-stat-card">
-            <span className="apt-stat-label">Best Score</span>
-            <span className="apt-stat-value">{summary.best_accuracy ?? 0}%</span>
+            <div className="apt-stat-icon tone-purple">
+              <Award size={18} />
+            </div>
+            <div className="apt-stat-body">
+              <span className="apt-stat-label">Best Score</span>
+              <span className="apt-stat-value">{summary.best_accuracy ?? 0}%</span>
+              <span className="apt-stat-caption">Highest practice performance</span>
+            </div>
           </div>
           <div className="apt-stat-card">
-            <span className="apt-stat-label">Weak Topics (&lt;60%)</span>
-            <span className="apt-stat-value">{weakTopics.length}</span>
+            <div className="apt-stat-icon tone-amber">
+              <AlertTriangle size={18} />
+            </div>
+            <div className="apt-stat-body">
+              <span className="apt-stat-label">Weak Topics (&lt;60%)</span>
+              <span className="apt-stat-value">{weakTopics.length}</span>
+              <span className="apt-stat-caption">Topics needing improvement</span>
+            </div>
           </div>
         </div>
       )}
